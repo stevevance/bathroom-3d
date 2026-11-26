@@ -1,0 +1,514 @@
+import React, { useMemo, useRef, useState, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import * as THREE from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, RoundedBox } from '@react-three/drei';
+import waldenUrl from './walden.jpg';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+// ---------- room (inches). x: width (left wall x=0, right wall x=W). z: length (door wall z=0, tub wall z=L). y: up.
+const W = 66, L = 102, H = 96, TUBD = 32, TUBH = 18;
+const VAN = { z0: 5, depth: 21.75, top: 34, h: 27.625 };
+const TOILET_Z = 53; // 17" to the tub (z 70) and 17" to the 31" vanity edge (z 36)
+const MIR_W = 30, MIR_H = 36; // mirror, inches
+const BS_H = 20; // full-height backsplash option (in)
+
+// ---------- procedural tile textures (one repeat module per canvas)
+const PX = 16; // px per inch on the texture
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function shade(hex, f) {
+  // vary lightness in sRGB (perceptual) space, not linear, so dark tiles don't go black
+  const c = new THREE.Color(hex); const hsl = {}; c.getHSL(hsl, THREE.SRGBColorSpace);
+  c.setHSL(hsl.h, hsl.s, Math.min(1, Math.max(0, hsl.l + f)), THREE.SRGBColorSpace); return '#' + c.getHexString();
+}
+function makeTex(draw, wIn, hIn) {
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(wIn * PX); cv.height = Math.round(hIn * PX);
+  draw(cv.getContext('2d'), cv.width, cv.height);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  t.userData.module = [wIn, hIn];
+  return t;
+}
+// tiles laid in rows; each row offset by `shift` inches. vertical=true swaps axes.
+function rowTiles({ color, grout, tw, th, rows, shift, vary = 0.04, gloss = false, seed = 7, vertical = false, mottle = false, reps = 1 }) {
+  const len = tw * reps; // module length along the tile's long axis
+  const modW = vertical ? th * rows : len, modH = vertical ? len : th * rows;
+  return makeTex((g, w, h) => {
+    const r = rng(seed);
+    g.fillStyle = grout; g.fillRect(0, 0, w, h);
+    const gl = Math.max(2, Math.round(PX * 0.1));
+    for (let i = 0; i < rows; i++) {
+      const off = (i * shift) % tw;
+      // tiles that wrap past the module edge are drawn at both ends so the repeat is seamless
+      for (let x = -tw; x < len + tw; x += tw) {
+        const a = x + off, c = shade(color, (r() - 0.5) * vary * 2);
+        let rx, ry, rw, rh;
+        if (!vertical) { rx = a * PX; ry = i * th * PX; rw = tw * PX; rh = th * PX; }
+        else { rx = i * th * PX; ry = a * PX; rw = th * PX; rh = tw * PX; }
+        const draw = (ox) => {
+          g.fillStyle = c; g.fillRect(rx + gl / 2 + ox, ry + gl / 2, rw - gl, rh - gl);
+          if (gloss) {
+            const m = Math.min(rw, rh);
+            const gr = g.createLinearGradient(rx, ry, rx + m * 0.9, ry + m * 0.9);
+            gr.addColorStop(0, 'rgba(255,255,255,0.20)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(rx + gl / 2, ry + gl / 2, rw - gl, rh - gl);
+          }
+          if (mottle) {
+            for (let k = 0; k < 6; k++) {
+              const cx = rx + r() * rw, cy = ry + r() * rh, rad = (0.15 + r() * 0.35) * Math.min(rw, rh);
+              const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+              gr.addColorStop(0, 'rgba(150,140,125,0.10)'); gr.addColorStop(1, 'rgba(150,140,125,0)');
+              g.fillStyle = gr; g.fillRect(rx + gl / 2, ry + gl / 2, rw - gl, rh - gl);
+            }
+          }
+        };
+        draw(0);
+      }
+    }
+  }, modW, modH);
+}
+function terrazzoTex() {
+  return makeTex((g, w, h) => {
+    const r = rng(11);
+    g.fillStyle = '#d0cdc6'; g.fillRect(0, 0, w, h);
+    const gl = Math.max(2, Math.round(PX * 0.1));
+    g.fillStyle = '#eeece7'; g.fillRect(gl / 2, gl / 2, w - gl, h - gl);
+    const cols = ['#8d8c88', '#c8b8a0', '#2e2e2e', '#9db0c8', '#b9b7b1', '#d9cdb8'];
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = cols[Math.floor(r() * cols.length)];
+      const x = gl + r() * (w - 2 * gl), y = gl + r() * (h - 2 * gl), s = 1 + r() * r() * 9;
+      g.beginPath(); g.ellipse(x, y, s, s * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2); g.fill();
+    }
+  }, 24, 24);
+}
+function oakTex() {
+  return makeTex((g, w, h) => {
+    const r = rng(3);
+    g.fillStyle = '#6d5140'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      g.fillStyle = `rgba(${r() > 0.5 ? '40,25,15' : '255,235,210'},${0.03 + r() * 0.08})`;
+      g.fillRect(0, y, w, 1 + r() * 2);
+    }
+  }, 24, 12);
+}
+
+// tile families (inches)
+const FAM = {
+  cobalt: { color: '#1d4eb3', grout: '#e9eef7', tw: 12, th: 3, vary: 0.05, rough: 0.06, label: 'Pure Cobalt glass 3×12', seed: 31 },
+  // Color Mind Marine BR (Tile Shop): deep petrol teal, sampled from the jkath bath photos (#0b2e33 median, #2d4d53 lit)
+  marine: { color: '#173f45', grout: '#dfe2e1', tw: 10, th: 3, vary: 0.06, rough: 0.2, label: 'Color Mind Marine 3×10, glossy ceramic', seed: 19 },
+  white: { color: '#f6f6f3', grout: '#d6d4ce', tw: 12, th: 3, vary: 0.01, rough: 0.15, label: 'white 3×12 subway', seed: 23 },
+};
+// Walden Stone White 12x24, built from a photo of the actual tile face.
+// Each tile is the photo flipped/rotated at random so neighbors don't repeat; 1/3 offset; 1/8" grout.
+const WALDEN_IMG = new Image();
+function waldenTex() {
+  const tw = 24, th = 12, cols = 3, rows = 6, shift = 8;
+  return makeTex((g, w, h) => {
+    const r = rng(41);
+    g.fillStyle = '#b9b4aa'; g.fillRect(0, 0, w, h); // grout a shade darker than the tile
+    const gl = Math.max(2, Math.round(PX * 0.125));
+    for (let i = 0; i < rows; i++) {
+      const off = (i * shift) % tw;
+      for (let x = -tw; x < tw * cols + tw; x += tw) {
+        const rx = (x + off) * PX, ry = i * th * PX, rw = tw * PX, rh = th * PX;
+        g.save();
+        g.beginPath(); g.rect(rx + gl / 2, ry + gl / 2, rw - gl, rh - gl); g.clip();
+        g.translate(rx + rw / 2, ry + rh / 2);
+        g.scale(r() < 0.5 ? -1 : 1, r() < 0.5 ? -1 : 1);
+        g.drawImage(WALDEN_IMG, -rw / 2, -rh / 2, rw, rh);
+        g.restore();
+        // slight tile-to-tile shade variation
+        g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${r() * 0.06})` : `rgba(90,85,75,${r() * 0.05})`;
+        g.fillRect(rx + gl / 2, ry + gl / 2, rw - gl, rh - gl);
+      }
+    }
+  }, tw * cols, th * rows);
+}
+const FLOORS = {
+  walden: () => waldenTex(),
+  terrazzo: () => terrazzoTex(),
+};
+const texCache = {};
+function tileTex(fam, vertical, running) {
+  const k = fam + (vertical ? 'V' : 'H') + (running ? 'R' : 'S');
+  if (!texCache[k]) {
+    const f = FAM[fam];
+    texCache[k] = rowTiles({ color: f.color, grout: f.grout, tw: f.tw, th: f.th, rows: 8, reps: 4, shift: running ? f.tw / 2 : 0, gloss: true, vary: f.vary, vertical, seed: f.seed });
+  }
+  return texCache[k];
+}
+
+const SETS = {
+  A: { name: 'All-In Cobalt', floor: 'walden', floorLabel: 'Walden Stone White 12×24, 1/3 offset', wall: 'cobalt', orient: 'vertical', bsFam: 'cobalt', cost: 'Tile cost ≈ $925 cobalt + Walden' },
+  B: { name: 'Cobalt Tub, White Room', floor: 'walden', floorLabel: 'Walden Stone White 12×24', wall: 'cobalt', orient: 'vertical', bsFam: 'white', cost: 'Tile cost ≈ $925 cobalt + Walden + 1 case white' },
+  C: { name: 'Mid-Century Terrazzo', floor: 'terrazzo', floorLabel: 'Terrazzo-look porcelain 24×24', wall: 'cobalt', orient: 'horizontal', bsFam: 'white', cost: 'Tile cost ≈ $925 cobalt + ~$214 terrazzo' },
+  D: { name: 'Softer Teal', floor: 'walden', floorLabel: 'Walden Stone White 12×24', wall: 'marine', orient: 'horizontal', bsFam: 'white', cost: 'Tile cost: check Color Mind availability with The Tile Shop' },
+};
+
+function useTextures() {
+  return useMemo(() => { const t = {}; for (const k in FLOORS) t[k] = FLOORS[k](); t.oak = oakTex(); return t; }, []);
+}
+function sized(tex, wIn, hIn) {
+  const t = tex.clone(); t.needsUpdate = true;
+  const [mw, mh] = tex.userData.module; t.repeat.set(wIn / mw, hIn / mh); return t;
+}
+
+function roundRectGeo(w, d, rad) {
+  const sh = new THREE.Shape(), x = -w / 2, y = -d / 2, r = Math.min(rad, w / 2, d / 2);
+  sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r); sh.lineTo(x + w, y + d - r);
+  sh.quadraticCurveTo(x + w, y + d, x + w - r, y + d); sh.lineTo(x + r, y + d); sh.quadraticCurveTo(x, y + d, x, y + d - r);
+  sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y); return new THREE.ShapeGeometry(sh, 16);
+}
+// ---------- scene pieces
+const PAINT = '#f3f2ee';
+// a plane facing +normal; dollhouse effect comes from FrontSide culling.
+function Panel({ w, h, pos, rot, color = PAINT, map, rough = 0.85, metal = 0, receive = true }) {
+  return (
+    <mesh position={pos} rotation={rot} receiveShadow={receive}>
+      <planeGeometry args={[w, h]} />
+      <meshStandardMaterial color={map ? '#ffffff' : color} map={map || null} roughness={rough} metalness={metal} side={THREE.FrontSide} />
+    </mesh>
+  );
+}
+const ROT = { floor: [-Math.PI / 2, 0, 0], ceil: [Math.PI / 2, 0, 0], left: [0, Math.PI / 2, 0], right: [0, -Math.PI / 2, 0], back: [0, Math.PI, 0], front: [0, 0, 0] };
+
+function Room({ set, tex, opt }) {
+  const s = SETS[set];
+  const vlen = opt.vanW;
+  const running = opt.bond === 'running';
+  const wallTex = tileTex(s.wall, opt.orient === 'vertical', running);
+  const wallKey = s.wall + opt.orient + opt.bond;
+  // backsplash: always horizontal, 2 or 3 tiles tall, same bond as the tub walls
+  const bsFam = opt.bs === 'subway' ? 'white' : s.wall; // 'set' = match the tub-wall tile
+  const bsTex = tileTex(bsFam, false, running);
+  const bsKey = bsFam + opt.bond;
+  const bsH = opt.rows * FAM[bsFam].th;
+  const wallRough = FAM[s.wall].rough;
+  const e = 0.25; // tile proud of the wall
+  const tileH = H - TUBH;
+  const floorMap = useMemo(() => sized(tex[s.floor], W, L), [set]);
+  const backMap = useMemo(() => sized(wallTex, W, tileH), [wallKey]);
+  const endMap = useMemo(() => sized(wallTex, TUBD, tileH), [wallKey]);
+  const bsMap = useMemo(() => sized(bsTex, vlen, bsH), [bsKey, vlen, bsH]);
+  const bsRough = FAM[bsFam].rough;
+  return (
+    <group>
+      {/* floor + ceiling */}
+      <Panel w={W} h={L} pos={[W / 2, 0, L / 2]} rot={ROT.floor} map={floorMap} rough={0.85} />
+      <Panel w={W} h={L} pos={[W / 2, H, L / 2]} rot={ROT.ceil} color="#fafaf8" receive={false} />
+      {/* painted walls (normals point into the room) */}
+      <Panel w={L} h={H} pos={[0, H / 2, L / 2]} rot={ROT.left} />
+      <Panel w={L} h={H} pos={[W, H / 2, L / 2]} rot={ROT.right} />
+      <Panel w={W} h={H} pos={[W / 2, H / 2, L]} rot={ROT.back} />
+      {/* door wall z=0 with a 30x80 opening at x 0..30 */}
+      <Panel w={W - 30} h={H} pos={[30 + (W - 30) / 2, H / 2, 0]} rot={ROT.front} />
+      <Panel w={30} h={H - 80} pos={[15, 80 + (H - 80) / 2, 0]} rot={ROT.front} />
+      {/* tile: tub back wall + both ends */}
+      <Panel key={'b' + wallKey} w={W} h={tileH} pos={[W / 2, TUBH + tileH / 2, L - e]} rot={ROT.back} map={backMap} rough={wallRough} />
+      <Panel key={'l' + wallKey} w={TUBD} h={tileH} pos={[e, TUBH + tileH / 2, L - TUBD / 2]} rot={ROT.left} map={endMap} rough={wallRough} />
+      <Panel key={'r' + wallKey} w={TUBD} h={tileH} pos={[W - e, TUBH + tileH / 2, L - TUBD / 2]} rot={ROT.right} map={endMap} rough={wallRough} />
+      {/* chrome edge trim on the open ends */}
+      {[0.6, W - 0.6].map((x) => (
+        <mesh key={x} position={[x, TUBH + tileH / 2, L - TUBD]} castShadow>
+          <boxGeometry args={[0.7, tileH, 0.5]} /><meshStandardMaterial color="#d9dde1" metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+      {/* backsplash on right wall above vanity */}
+      <Panel key={bsKey + vlen + bsH} w={vlen} h={bsH} pos={[W - e, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} rot={ROT.right} map={bsMap} rough={bsRough} />
+      <Tub />
+      <Toilet />
+      <Vanity tex={tex} len={vlen} />
+      <Mirror len={vlen} bottom={Math.max(VAN.top + bsH + 1, Math.min(VAN.top + bsH + 4, H - 4 - MIR_H))} />
+      <ShowerTrim />
+    </group>
+  );
+}
+
+const white = <meshStandardMaterial color="#fbfbfa" roughness={0.18} />;
+const chrome = <meshStandardMaterial color="#dfe3e6" metalness={0.95} roughness={0.15} />;
+
+function Door() {
+  return (
+    <group>
+      <mesh position={[1.2, 40, 15]} castShadow>
+        <boxGeometry args={[1.4, 80, 30]} /><meshStandardMaterial color="#f7f6f2" roughness={0.5} />
+      </mesh>
+      <mesh position={[2.3, 36, 28]}><sphereGeometry args={[1.1, 16, 16]} />{chrome}</mesh>
+    </group>
+  );
+}
+function Tub() {
+  const basin = useMemo(() => {
+    const s = new THREE.Shape(); const w = W - 12, d = TUBD - 9, r = 9, x = -w / 2, y = -d / 2;
+    s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + d - r);
+    s.quadraticCurveTo(x + w, y + d, x + w - r, y + d); s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r);
+    s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return new THREE.ShapeGeometry(s, 24);
+  }, []);
+  return (
+    <group>
+      <mesh position={[W / 2, TUBH / 2, L - TUBD / 2]} castShadow receiveShadow>
+        <boxGeometry args={[W - 0.6, TUBH, TUBD - 0.6]} />{white}
+      </mesh>
+      <mesh geometry={basin} position={[W / 2 - 2, TUBH + 0.05, L - TUBD / 2 + 0.5]} rotation={ROT.floor} receiveShadow>
+        <meshStandardMaterial color="#e3e8ec" roughness={0.25} />
+      </mesh>
+      <mesh position={[W - 7, TUBH + 0.08, L - TUBD / 2 + 0.5]} rotation={ROT.floor}><circleGeometry args={[0.9, 20]} />{chrome}</mesh>
+    </group>
+  );
+}
+function Toilet() {
+  const x0 = W;
+  return (
+    <group>
+      <RoundedBox args={[8, 15, 20]} radius={1} position={[x0 - 4.5, 22.5, TOILET_Z]} castShadow receiveShadow>{white}</RoundedBox>
+      <mesh position={[x0 - 17, 7.5, TOILET_Z]} scale={[1.35, 1, 1]} castShadow receiveShadow>
+        <cylinderGeometry args={[7.2, 5, 15, 32]} />{white}
+      </mesh>
+      <mesh position={[x0 - 17, 15.5, TOILET_Z]} scale={[1.38, 1, 1.02]} castShadow>
+        <cylinderGeometry args={[7.4, 7.4, 1, 32]} /><meshStandardMaterial color="#ffffff" roughness={0.35} />
+      </mesh>
+      <mesh position={[x0 - 6, 28, TOILET_Z - 6]}><boxGeometry args={[1, 1, 3]} />{chrome}</mesh>
+    </group>
+  );
+}
+function Vanity({ tex, len }) {
+  const oak = useMemo(() => { const t = tex.oak.clone(); t.needsUpdate = true; t.repeat.set(1, 1); return t; }, []);
+  const { z0, depth, top, h } = VAN; const x = W - depth / 2, zc = z0 + len / 2;
+  const SINK_T = 3.5;                 // ceramic sink thickness at the front edge
+  const bodyH = h - SINK_T;
+  const front = W - depth;            // front face of the vanity (x)
+  const bD = 12.5, bL = len - 5.5;    // basin: front-to-back and side-to-side, inches
+  const bx = front + 2.6 + bD / 2;
+  const basin = useMemo(() => roundRectGeo(bD, bL, 2.2), [len]);
+  const floorG = useMemo(() => roundRectGeo(bD - 4, bL - 4, 1.6), [len]);
+  return (
+    <group>
+      <mesh position={[x + 0.3, top - SINK_T - bodyH / 2, zc]} castShadow receiveShadow>
+        <boxGeometry args={[depth - 1, bodyH, len - 0.4]} /><meshStandardMaterial map={oak} roughness={0.7} />
+      </mesh>
+      {[0, 1].map((i) => (
+        <mesh key={i} position={[front + 0.55, top - SINK_T - bodyH / 4 - (i * bodyH) / 2, zc]} castShadow>
+          <boxGeometry args={[0.6, bodyH / 2 - 0.5, len - 0.8]} /><meshStandardMaterial map={oak} roughness={0.65} />
+        </mesh>
+      ))}
+      {/* ceramic sink top, slightly proud of the cabinet */}
+      <RoundedBox args={[depth, SINK_T, len]} radius={0.6} smoothness={4} position={[x, top - SINK_T / 2, zc]} castShadow receiveShadow>{white}</RoundedBox>
+      {/* rectangular basin: soft-shaded bowl with a flatter floor */}
+      <mesh geometry={basin} position={[bx, top + 0.02, zc]} rotation={ROT.floor} receiveShadow>
+        <meshStandardMaterial color="#e6eaee" roughness={0.22} />
+      </mesh>
+      <mesh geometry={floorG} position={[bx + 0.3, top + 0.03, zc]} rotation={ROT.floor}>
+        <meshStandardMaterial color="#dce2e7" roughness={0.25} />
+      </mesh>
+      <mesh position={[bx + 1, top + 0.05, zc]} rotation={ROT.floor}><circleGeometry args={[0.8, 20]} />{chrome}</mesh>
+      {/* overflow on the back wall of the basin */}
+      <mesh position={[bx + bD / 2 + 0.05, top - 0.4, zc]} rotation={[0, -Math.PI / 2, 0]}><ringGeometry args={[0.45, 0.85, 24]} />{chrome}</mesh>
+      {/* faucet, centered on the back deck */}
+      <mesh position={[W - 2.6, top + 3.5, zc]} castShadow><cylinderGeometry args={[0.6, 0.75, 7, 16]} />{chrome}</mesh>
+      <mesh position={[W - 4.6, top + 6.6, zc]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.42, 0.42, 4.6, 16]} />{chrome}</mesh>
+      <mesh position={[W - 2.6, top + 7.4, zc]} rotation={[0, 0, -0.5]} castShadow><boxGeometry args={[0.5, 2.8, 0.6]} />{chrome}</mesh>
+    </group>
+  );
+}
+function Mirror({ len, bottom }) {
+  const zc = VAN.z0 + len / 2;
+  return (
+    <group position={[W - 0.6, bottom + MIR_H / 2, zc]} rotation={ROT.right}>
+      <RoundedBox args={[MIR_W, MIR_H, 0.8]} radius={0.4} castShadow><meshStandardMaterial color="#b5b9be" metalness={0.8} roughness={0.25} /></RoundedBox>
+      <mesh position={[0, 0, 0.45]}><planeGeometry args={[MIR_W - 1.4, MIR_H - 1.4]} /><meshStandardMaterial color="#cfd8de" metalness={0.35} roughness={0.08} /></mesh>
+    </group>
+  );
+}
+function ShowerTrim() {
+  // controls on the tub's left end as seen from the door: the toilet-side end wall (x = W)
+  const zc = L - TUBD / 2;
+  const AX = [0, 0, Math.PI / 2]; // cylinder axis along x (out of the end wall)
+  return (
+    <group>
+      <mesh position={[W / 2, 76, L - TUBD + 1]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.5, 0.5, W, 16]} />{chrome}</mesh>
+      <mesh position={[W - 3.5, 78, zc]} rotation={AX} castShadow><cylinderGeometry args={[0.4, 0.4, 7, 12]} />{chrome}</mesh>
+      <mesh position={[W - 7.2, 77, zc]} rotation={[0, 0, -(Math.PI / 2 + 0.6)]} castShadow><cylinderGeometry args={[2.2, 1.6, 1, 24]} />{chrome}</mesh>
+      <mesh position={[W - 0.6, 46, zc]} rotation={AX}><cylinderGeometry args={[3, 3, 0.6, 32]} />{chrome}</mesh>
+      <mesh position={[W - 2, 46, zc]}><boxGeometry args={[0.8, 0.8, 4]} />{chrome}</mesh>
+      <mesh position={[W - 3, 26, zc]} rotation={AX}><cylinderGeometry args={[0.6, 0.6, 6, 12]} />{chrome}</mesh>
+    </group>
+  );
+}
+
+// ---------- camera presets
+const CENTER = new THREE.Vector3(W / 2, 40, L / 2);
+const VIEWS = {
+  overview: { label: 'Overview', pos: [-90, 190, -70], target: [W / 2, 30, L / 2 + 6] },
+  doorway: { label: 'From the doorway', pos: [16, 62, -8], target: [40, 40, 80] },
+  tub: { label: 'Tub wall', pos: [W / 2, 54, 14], target: [W / 2, 52, L] },
+  floor: { label: 'Floor', pos: [W / 2 - 6, 64, 8], target: [W / 2, 0, 46] },
+  vanity: { label: 'Vanity', pos: [6, 56, 42], target: [W, 42, 18] },
+};
+function CameraRig({ view, nonce, controls }) {
+  const { camera } = useThree();
+  const goal = useRef(null);
+  useEffect(() => { const v = VIEWS[view]; goal.current = { p: new THREE.Vector3(...v.pos), t: new THREE.Vector3(...v.target) }; }, [view, nonce]);
+  useFrame(() => {
+    const c = controls.current; if (!goal.current || !c) return;
+    camera.position.lerp(goal.current.p, 0.08); c.target.lerp(goal.current.t, 0.08); c.update();
+    if (camera.position.distanceTo(goal.current.p) < 0.5) goal.current = null;
+  });
+  return null;
+}
+
+function Env() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env; scene.environmentIntensity = 0.55;
+    return () => { env.dispose(); pm.dispose(); scene.environment = null; };
+  }, [gl, scene]);
+  return null;
+}
+function Capture({ capRef }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => { capRef.current = () => { gl.render(scene, camera); return gl.domElement; }; }, [gl, scene, camera]);
+  return null;
+}
+function Scene({ set, view, nonce, opt, capRef }) {
+  const tex = useTextures();
+  const controls = useRef();
+  return (
+    <>
+      <color attach="background" args={['#ecebe7']} />
+      <Env />
+      <hemisphereLight args={['#ffffff', '#d8d2c8', 0.6]} />
+      <ambientLight intensity={0.25} />
+      <directionalLight position={[-60, 220, -80]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-120} shadow-camera-right={120} shadow-camera-top={120} shadow-camera-bottom={-120} shadow-camera-far={600} shadow-bias={-0.0004} />
+      <pointLight position={[W / 2, H - 6, L / 2 - 10]} intensity={2500} distance={260} decay={2} />
+      <Room set={set} tex={tex} opt={opt} />
+      <OrbitControls ref={controls} target={CENTER} enableDamping dampingFactor={0.08} minDistance={20} maxDistance={420} />
+      <CameraRig view={view} nonce={nonce} controls={controls} />
+      <Capture capRef={capRef} />
+    </>
+  );
+}
+
+function App() {
+  const [set, setSet] = useState(() => { const h = location.hash.replace('#set-', '').toUpperCase(); return SETS[h] ? h : 'A'; });
+  const [view, setView] = useState('overview');
+  const [nonce, setNonce] = useState(0);
+  const [bs, setBs] = useState(() => (SETS[set].bsFam === 'white' ? 'subway' : 'set'));
+  const [rows, setRows] = useState(2);
+  const [vanW, setVanW] = useState(31);
+  const [bond, setBond] = useState('running');
+  const [orient, setOrient] = useState(() => SETS[set].orient);
+  useEffect(() => { setOrient(SETS[set].orient); setBs(SETS[set].bsFam === 'white' ? 'subway' : 'set'); }, [set]);
+  const opt = { bs, rows, vanW, bond, orient };
+  const clear = TOILET_Z - (VAN.z0 + vanW);
+  const capRef = useRef(null);
+  const [dl, setDl] = useState(null);
+  const [saveMsg, setSaveMsg] = useState('');
+  useEffect(() => {
+    let live = true;
+    try {
+      if (window.claude && window.claude.use) window.claude.use('downloads').then((d) => { if (live) setDl(d); }).catch(() => {});
+      else setDl({ // ordinary website (e.g. GitHub Pages): plain browser download
+        save: async ({ filename, data }) => {
+          const url = URL.createObjectURL(data); const a = document.createElement('a');
+          a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000); return { status: 'saved' };
+        },
+      });
+    } catch (e) {}
+    return () => { live = false; };
+  }, []);
+  const savePng = async () => {
+    if (!dl || !capRef.current) return;
+    setSaveMsg('');
+    const src = capRef.current();
+    const capH = Math.round(src.width * 0.045);
+    const out = document.createElement('canvas');
+    out.width = src.width; out.height = src.height + capH;
+    const g = out.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(src, 0, 0);
+    g.fillStyle = '#1d1d1b'; g.font = `600 ${Math.round(capH * 0.38)}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle';
+    const fs = SETS[set];
+    const bsTxt = bs === 'subway' ? 'white subway backsplash' : 'tub-tile backsplash';
+    g.fillText(`Floor 2 bath · Set ${set}: ${fs.name}`, capH * 0.4, src.height + capH * 0.36);
+    g.fillStyle = '#5f5d58'; g.font = `400 ${Math.round(capH * 0.3)}px Inter, system-ui, sans-serif`;
+    g.fillText(`${FAM[fs.wall].label}, ${orient} ${bond === 'stack' ? 'stack' : 'running'} bond · ${bsTxt}, ${rows} tiles tall · ${vanW}" vanity · ${fs.floorLabel}`, capH * 0.4, src.height + capH * 0.72);
+    const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+    try {
+      await dl.save({ filename: `floor2-bath-set-${set.toLowerCase()}-${view}.png`, data: blob });
+      setSaveMsg('Saved');
+    } catch (e) {
+      const c = e && e.code;
+      if (c === 'declined') setSaveMsg('');
+      else if (c === 'rate_limited') setSaveMsg('Busy, try again in a moment');
+      else if (c === 'host_unavailable') { setSaveMsg('Open in a browser to save'); }
+      else { setSaveMsg('Saving isn’t available here'); setDl(null); }
+    }
+    setTimeout(() => setSaveMsg(''), 4000);
+  };
+  useEffect(() => { try { history.replaceState(null, '', '#set-' + set.toLowerCase()); } catch (e) {} }, [set]);
+  const s = SETS[set];
+  return (
+    <div className="app">
+      <header className="bar">
+        <div className="ttl"><h1>Floor 2 owner bath</h1><span>5'-6" × 8'-6" · drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom</span></div>
+        <div className="seg" role="group" aria-label="Tile set">
+          {Object.keys(SETS).map((k) => (
+            <button key={k} className={k === set ? 'on' : ''} aria-pressed={k === set} onClick={() => setSet(k)}>
+              <b>{k}</b> {SETS[k].name}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div className="stage">
+        <div className="view3d">
+        <Canvas shadows="percentage" gl={{ toneMappingExposure: 0.85 }} dpr={[1, 2]} camera={{ fov: 50, near: 1, far: 2000, position: VIEWS.overview.pos }}>
+            <Scene set={set} view={view} nonce={nonce} opt={opt} capRef={capRef} />
+          </Canvas>
+        </div>
+        <div className="views" role="group" aria-label="Camera">
+          {Object.entries(VIEWS).map(([k, v]) => (
+            <button key={k} className={k === view ? 'on' : ''} onClick={() => { setView(k); setNonce((n) => n + 1); }}>{v.label}</button>
+          ))}
+          {dl && <button className="save" onClick={savePng} aria-label="Save this view as a PNG image">{saveMsg || 'Save PNG'}</button>}
+        </div>
+        <aside className="card">
+          <h2>Set {set} · {s.name}</h2>
+          <ul>
+            <li>Floor: {s.floorLabel}</li>
+            <li>Tub walls: {FAM[s.wall].label}, {orient} {bond === 'stack' ? 'stack' : 'running'} bond</li>
+            <li>Backsplash: {bs === 'subway' ? FAM.white.label : 'the same ' + (s.wall === 'cobalt' ? 'cobalt' : 'Color Mind Marine')}, horizontal {bond === 'stack' ? 'stack' : 'running'} bond, {rows} tiles tall (about {rows * FAM[bs === 'subway' ? 'white' : s.wall].th}")</li>
+            <li>{s.cost}</li>
+          </ul>
+          <div className="opts">
+            <div className="opt"><span>Tile pattern</span><div className="mini" role="group" aria-label="Tile pattern">
+              <button className={bond === 'running' ? 'on' : ''} aria-pressed={bond === 'running'} onClick={() => setBond('running')}>Running bond</button>
+              <button className={bond === 'stack' ? 'on' : ''} aria-pressed={bond === 'stack'} onClick={() => setBond('stack')}>Stacked</button></div></div>
+            <div className="opt"><span>Tub wall direction</span><div className="mini" role="group" aria-label="Tub wall tile direction">
+              <button className={orient === 'horizontal' ? 'on' : ''} aria-pressed={orient === 'horizontal'} onClick={() => setOrient('horizontal')}>Horizontal</button>
+              <button className={orient === 'vertical' ? 'on' : ''} aria-pressed={orient === 'vertical'} onClick={() => setOrient('vertical')}>Vertical</button></div></div>
+            <div className="opt"><span>Backsplash</span><div className="mini" role="group" aria-label="Backsplash">
+              <button className={bs === 'set' ? 'on' : ''} aria-pressed={bs === 'set'} onClick={() => setBs('set')}>Tub tile</button>
+              <button className={bs === 'subway' ? 'on' : ''} aria-pressed={bs === 'subway'} onClick={() => setBs('subway')}>White subway</button></div></div>
+            <div className="opt"><span>Backsplash height</span><div className="mini" role="group" aria-label="Backsplash height">
+              {[2, 3].map((n) => <button key={n} className={rows === n ? 'on' : ''} aria-pressed={rows === n} onClick={() => setRows(n)}>{n} tiles</button>)}</div></div>
+            <div className="opt"><span>Vanity width</span><div className="mini" role="group" aria-label="Vanity width">
+              {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
+            <p className={'clear' + (clear < 15 ? ' warn' : '')}>Toilet centerline to vanity edge: about {clear}" (15" minimum){clear < 15 ? ' — too tight' : ''}</p>
+            <p className="clear">Toilet centerline to tub: {L - TUBD - TOILET_Z}" (15" minimum) · vanity sits {VAN.z0}" from the door wall</p>
+          </div>
+          <p className="fine">Vanity: IKEA Ängsjön, brown oak effect, 21¾" deep. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan.</p>
+        </aside>
+
+      </div>
+    </div>
+  );
+}
+
+WALDEN_IMG.src = waldenUrl;
+WALDEN_IMG.decode().catch(() => {}).finally(() => createRoot(document.getElementById('root')).render(<App />));

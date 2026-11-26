@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner bath in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jost:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm showroom viewer; the room is the hero.
+   IDEA: a tile showroom's sample board, turned into a room you can walk around.
+   PICTURE: the full-bleed 3D bath, set switcher above, views below.
+   COLOUR and TYPE: warm gallery white, ink, one cobalt accent; Jost titles, Inter text.
+   LAYOUT: thin top bar, canvas fills the rest, floating legend card and view buttons. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f5f0,#161614);--ink:light-dark(#1d1d1b,#f1efe9);--mut:light-dark(#5f5d58,#b4b1aa);--card:light-dark(rgba(255,255,255,.92),rgba(30,30,28,.9));--line:light-dark(#e2dfd7,#34332f);--acc:#1d4eb3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+.app{height:100%;display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(2vw,14px);border-bottom:1px solid var(--line)}
+.ttl h1{margin:0;font:600 24px/1.1 Jost,sans-serif}
+.ttl span{font-size:13px;color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer}
+button b{color:var(--acc);margin-right:4px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}button.on b{color:#fff}
+button.save{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stage{position:relative;flex:1}
+.stage canvas{touch-action:none}
+.card{position:absolute;left:16px;top:16px;width:min(340px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;backdrop-filter:blur(6px)}
+.card h2{margin:0 0 6px;font:600 17px Jost,sans-serif}
+.card ul{margin:0;padding-left:18px;font-size:13.5px}
+.fine{margin:8px 0 0;font-size:12.5px;color:var(--mut)}
+.views{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:max-content;max-width:calc(100% - 24px)}
+.opts{margin-top:10px;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut)}
+.mini{display:flex;gap:4px}.mini button{min-height:36px;padding:0 12px;font-size:13px}
+.mini button:disabled{opacity:.4;cursor:default}
+.clear{margin:2px 0 0;font-size:12.5px;color:var(--mut)}.clear.warn{color:#b3261e;font-weight:600}
+.view3d{position:absolute;inset:0}
+@media(max-width:700px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100%}
+  .bar{padding:12px 14px}
+  .ttl h1{font-size:20px}.ttl span{font-size:12.5px}
+  .seg{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:4px;scroll-snap-type:x mandatory}
+  .seg button{flex:none;scroll-snap-align:start}
+  .stage{display:flex;flex-direction:column;flex:none}
+  .view3d{position:relative;inset:auto;height:56vh;min-height:300px}
+  .views{position:static;transform:none;width:auto;max-width:none;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;padding:10px 14px 4px}
+  .views button{flex:none}
+  .card{position:static;width:auto;margin:10px 14px 24px;backdrop-filter:none}
+  .opt span{display:inline}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
