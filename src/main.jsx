@@ -181,10 +181,12 @@ function Room({ set, tex, opt }) {
   const wallTex = tileTex(s.wall, opt.orient === 'vertical', running);
   const wallKey = s.wall + opt.orient + opt.bond;
   // backsplash: always horizontal, 2 or 3 tiles tall, same bond as the tub walls
-  const bsFam = opt.bs === 'subway' ? 'white' : s.wall; // 'set' = match the tub-wall tile
-  const bsTex = tileTex(bsFam, false, running);
-  const bsKey = bsFam + opt.bond;
-  const bsH = opt.rows * FAM[bsFam].th;
+  // 'set' = match the tub-wall tile; 'floor' = one course (12") of the floor tile, laid horizontally
+  const bsFloor = opt.bs === 'floor';
+  const bsFam = opt.bs === 'subway' ? 'white' : s.wall;
+  const bsTex = bsFloor ? tex[s.floor] : tileTex(bsFam, false, running);
+  const bsKey = bsFloor ? 'floor-' + s.floor : bsFam + opt.bond;
+  const bsH = bsFloor ? 12 : opt.rows * FAM[bsFam].th;
   const wallRough = FAM[s.wall].rough;
   const e = 0.25; // tile proud of the wall
   const tileH = H - TUBH;
@@ -192,7 +194,7 @@ function Room({ set, tex, opt }) {
   const backMap = useMemo(() => sized(wallTex, W, tileH), [wallKey]);
   const endMap = useMemo(() => sized(wallTex, TUBD, tileH), [wallKey]);
   const bsMap = useMemo(() => sized(bsTex, vlen, bsH), [bsKey, vlen, bsH]);
-  const bsRough = FAM[bsFam].rough;
+  const bsRough = bsFloor ? 0.8 : FAM[bsFam].rough;
   return (
     <group>
       {/* floor + ceiling */}
@@ -482,7 +484,9 @@ function App() {
           <ul>
             <li>Floor: {s.floorLabel}</li>
             <li>Tub walls: {FAM[s.wall].label}, {orient} {bond === 'stack' ? 'stack' : 'running'} bond</li>
-            <li>Backsplash: {bs === 'subway' ? FAM.white.label : 'the same ' + (s.wall === 'cobalt' ? 'cobalt' : 'Color Mind Marine')}, horizontal {bond === 'stack' ? 'stack' : 'running'} bond, {rows} tiles tall (about {rows * FAM[bs === 'subway' ? 'white' : s.wall].th}")</li>
+            <li>Backsplash: {bs === 'floor'
+              ? `the floor tile (${s.floorLabel.split(',')[0]}), one 12" course`
+              : `${bs === 'subway' ? FAM.white.label : 'the same ' + (s.wall === 'cobalt' ? 'cobalt' : 'Color Mind Marine')}, horizontal ${bond === 'stack' ? 'stack' : 'running'} bond, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : s.wall].th}")`}</li>
             <li>{s.cost}</li>
           </ul>
           <div className="opts">
@@ -494,9 +498,10 @@ function App() {
               <button className={orient === 'vertical' ? 'on' : ''} aria-pressed={orient === 'vertical'} onClick={() => setOrient('vertical')}>Vertical</button></div></div>
             <div className="opt"><span>Backsplash</span><div className="mini" role="group" aria-label="Backsplash">
               <button className={bs === 'set' ? 'on' : ''} aria-pressed={bs === 'set'} onClick={() => setBs('set')}>Tub tile</button>
+              <button className={bs === 'floor' ? 'on' : ''} aria-pressed={bs === 'floor'} onClick={() => setBs('floor')}>Floor tile</button>
               <button className={bs === 'subway' ? 'on' : ''} aria-pressed={bs === 'subway'} onClick={() => setBs('subway')}>White subway</button></div></div>
             <div className="opt"><span>Backsplash height</span><div className="mini" role="group" aria-label="Backsplash height">
-              {[2, 3].map((n) => <button key={n} className={rows === n ? 'on' : ''} aria-pressed={rows === n} onClick={() => setRows(n)}>{n} tiles</button>)}</div></div>
+              {[2, 3].map((n) => <button key={n} disabled={bs === 'floor'} className={rows === n && bs !== 'floor' ? 'on' : ''} aria-pressed={rows === n && bs !== 'floor'} onClick={() => setRows(n)}>{n} tiles</button>)}</div></div>
             <div className="opt"><span>Vanity width</span><div className="mini" role="group" aria-label="Vanity width">
               {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
             <p className={'clear' + (clear < 15 ? ' warn' : '')}>Toilet centerline to vanity edge: about {clear}" (15" minimum){clear < 15 ? ' — too tight' : ''}</p>
