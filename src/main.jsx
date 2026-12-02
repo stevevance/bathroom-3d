@@ -403,17 +403,63 @@ function Scene({ view, nonce, opt, capRef }) {
   );
 }
 
+// ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
+const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31 };
+function encodeCombo(c) {
+  const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : 'run');
+  const bsCode = c.bs === 'set' ? 'tub' + c.rows : c.bs === 'subway' ? 'subway' + c.rows : c.bs === 'ceramic' ? 'ceramic' + c.ceramicH : 'floor';
+  return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW].join('-');
+}
+function decodeCombo(hash) {
+  const c = { ...DEFAULTS };
+  const parts = String(hash || '').replace(/^#/, '').toLowerCase().split('-');
+  if (parts.length !== 5) return c;
+  const [f, w, lay, b, v] = parts;
+  if (FLOOR_OPTS[f]) c.floor = f;
+  if (WALL_OPTS[w]) c.wall = w;
+  const lm = /^([vh])(run|stack)$/.exec(lay);
+  if (lm) { c.orient = lm[1] === 'v' ? 'vertical' : 'horizontal'; c.bond = lm[2] === 'stack' ? 'stack' : 'running'; }
+  let m;
+  if ((m = /^(tub|subway)([23])$/.exec(b))) { c.bs = m[1] === 'tub' ? 'set' : 'subway'; c.rows = +m[2]; }
+  else if ((m = /^ceramic([46])$/.exec(b))) { c.bs = 'ceramic'; c.ceramicH = +m[1]; }
+  else if (b === 'floor') c.bs = 'floor';
+  if (v === 'v25' || v === 'v31') c.vanW = +v.slice(1);
+  return c;
+}
+
 function App() {
-  const [floor, setFloor] = useState('walden');
-  const [wall, setWall] = useState('cobalt');
+  const init = useMemo(() => { try { return decodeCombo(location.hash); } catch (e) { return { ...DEFAULTS }; } }, []);
+  const [floor, setFloor] = useState(init.floor);
+  const [wall, setWall] = useState(init.wall);
   const [view, setView] = useState('overview');
   const [nonce, setNonce] = useState(0);
-  const [bs, setBs] = useState('ceramic');
-  const [rows, setRows] = useState(2);
-  const [vanW, setVanW] = useState(31);
-  const [bond, setBond] = useState('running');
-  const [orient, setOrient] = useState('vertical');
-  const [ceramicH, setCeramicH] = useState(4);
+  const [bs, setBs] = useState(init.bs);
+  const [rows, setRows] = useState(init.rows);
+  const [vanW, setVanW] = useState(init.vanW);
+  const [bond, setBond] = useState(init.bond);
+  const [orient, setOrient] = useState(init.orient);
+  const [ceramicH, setCeramicH] = useState(init.ceramicH);
+  const combo = encodeCombo({ floor, wall, orient, bond, bs, rows, ceramicH, vanW });
+  // keep the address in step with the choices, and follow links / back-forward
+  useEffect(() => {
+    try { if (location.hash.replace(/^#/, '') !== combo) history.replaceState(null, '', '#' + combo); } catch (e) {}
+  }, [combo]);
+  useEffect(() => {
+    const onHash = () => {
+      const c = decodeCombo(location.hash);
+      setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const inClaude = typeof window !== 'undefined' && !!window.claude;
+  const [copied, setCopied] = useState('');
+  const copyLink = async () => {
+    const url = location.href.split('#')[0] + '#' + combo;
+    try { await navigator.clipboard.writeText(url); setCopied('Link copied'); }
+    catch (e) { setCopied('Copy the address bar'); }
+    setTimeout(() => setCopied(''), 3000);
+  };
   const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall };
   const bondTxt = bond === 'stack' ? 'stacked' : 'running bond';
   const bsTxt = bs === 'ceramic' ? `solid white ceramic, ${ceramicH}"`
@@ -453,7 +499,7 @@ function App() {
     g.fillText(`Floor: ${FLOOR_OPTS[floor].label} · backsplash: ${bsTxt} · ${vanW}" vanity`, capH * 0.4, src.height + capH * 0.72);
     const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
     try {
-      await dl.save({ filename: `floor2-bath-${wall}-${floor}-${view}.png`, data: blob });
+      await dl.save({ filename: `bath-${combo}-${view}.png`, data: blob });
       setSaveMsg('Saved');
     } catch (e) {
       const c = e && e.code;
@@ -536,6 +582,11 @@ function App() {
             <div className="opt"><span>Vanity</span><div className="mini" role="group" aria-label="Vanity width">
               {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
             <p className={'clear' + (clear < 15 || L - TUBD - TOILET_Z < 15 ? ' warn' : '')}>Toilet clearance: {clear}" to vanity · {L - TUBD - TOILET_Z}" to tub (15" min)</p>
+          </div>
+          <div className="permalink">
+            <code>#{combo}</code>
+            {inClaude ? <span>This combination's link is in the address bar and Share.</span>
+              : <button onClick={copyLink} aria-label="Copy a link to this combination">{copied || 'Copy link'}</button>}
           </div>
           <details className="fine"><summary>Notes</summary>Vanity: IKEA Ängsjön, brown oak effect, 21¾" deep, {VAN.z0}" from the door wall. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan.</details>
         </aside>
