@@ -2,7 +2,7 @@
 
 An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom.
 
-- Floor: Walden stone-look 12×24, terrazzo-look 24×24, white ceramic 4×12, or white matte 12×24
+- Floor: Walden stone-look 12×24, terrazzo-look 24×24 (beige), Sacra Calacatta terrazzo 24×24, white ceramic 4×12, or white matte 12×24
 - Tub walls: cobalt or thyme green glass, deep teal ceramic, or white subway in 3×12 or 4×12, laid vertically or horizontally in running or stacked bond
 - Backsplash: the tub tile, white subway, the floor tile, or a single solid ceramic piece matching the sink
 - A 25" or 31" vanity in brown oak or oak effect
@@ -16,7 +16,7 @@ An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options.
 
 | Part | Values |
 |---|---|
-| floor | `walden`, `terrazzo`, `ceramic`, `ceramic12` |
+| floor | `walden`, `terrazzo`, `sacra`, `ceramic`, `ceramic12` |
 | tubtile | `cobalt`, `thyme`, `marine`, `white`, `white4` |
 | layout | `vrun`, `vstack`, `hrun`, `hstack` |
 | backsplash | `tub2`, `tub3`, `subway2`, `subway3`, `floor`, `ceramic4`, `ceramic6` |
@@ -24,7 +24,7 @@ An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options.
 | nobase | optional; add to hide the cove base (shown by default) |
 - Camera presets and a live readout of toilet clearances
 
-Built with [react-three-fiber](https://github.com/pmndrs/react-three-fiber), [drei](https://github.com/pmndrs/drei) and [three.js](https://threejs.org). Tile patterns are drawn in code at true size; the floor uses a photo of the tile face.
+Built with [react-three-fiber](https://github.com/pmndrs/react-three-fiber), [drei](https://github.com/pmndrs/drei) and [three.js](https://threejs.org). Tile patterns are drawn in code at true size; the stone and terrazzo floors use photos of the tile faces.
 
 ## Build
 

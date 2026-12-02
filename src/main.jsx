@@ -5,6 +5,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, RoundedBox } from '@react-three/drei';
 import waldenUrl from './walden.jpg';
 import terrazzoUrl from './terrazzo.jpg';
+import sacra1Url from './sacra1.jpg';
+import sacra2Url from './sacra2.jpg';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ---------- room (inches). x: width (left wall x=0, right wall x=W). z: length (door wall z=0, tub wall z=L). y: up.
@@ -108,13 +110,14 @@ const FAM = {
 // Each tile is the photo flipped/rotated at random so neighbors don't repeat; 1/3 offset; 1/8" grout.
 const WALDEN_IMG = new Image();
 const TERRAZZO_IMG = new Image();
+const SACRA_IMGS = [new Image(), new Image()];
 // Terrazzo-look 24x24 from a photo of the actual tile face (Giorbello, Home Depot).
 // Square tiles laid straight; each tile is the photo rotated/flipped at random so neighbors don't repeat.
-function terrazzoPhotoTex() {
+function terrazzoPhotoTex(imgs = [TERRAZZO_IMG], grout = '#c9c1b2', seed = 71) {
   const tw = 24, cols = 3, rows = 3;
   return makeTex((g, w, h) => {
-    const r = rng(71);
-    g.fillStyle = '#c9c1b2'; g.fillRect(0, 0, w, h);
+    const r = rng(seed);
+    g.fillStyle = grout; g.fillRect(0, 0, w, h);
     const gl = Math.max(2, Math.round(PX * 0.125));
     const s = tw * PX;
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
@@ -124,7 +127,7 @@ function terrazzoPhotoTex() {
       g.translate(x + s / 2, y + s / 2);
       g.rotate(Math.floor(r() * 4) * Math.PI / 2);
       g.scale(r() < 0.5 ? -1 : 1, 1);
-      g.drawImage(TERRAZZO_IMG, -s / 2, -s / 2, s, s);
+      g.drawImage(imgs[Math.floor(r() * imgs.length)], -s / 2, -s / 2, s, s);
       g.restore();
       g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${r() * 0.04})` : `rgba(90,80,65,${r() * 0.04})`;
       g.fillRect(x + gl / 2, y + gl / 2, s - gl, s - gl);
@@ -157,6 +160,8 @@ function waldenTex() {
 const FLOORS = {
   walden: () => waldenTex(),
   terrazzo: () => (TERRAZZO_IMG.naturalWidth ? terrazzoPhotoTex() : terrazzoTex()),
+  // TileBar Terrazzo Italy Sacra Calacatta: two tile faces cropped from TileBar's close-up photo
+  sacra: () => (SACRA_IMGS[0].naturalWidth ? terrazzoPhotoTex(SACRA_IMGS, '#d9d4cb', 97) : terrazzoTex()),
   ceramic: () => rowTiles({ color: '#f2f1ed', grout: '#cdc9c0', tw: 12, th: 4, rows: 8, reps: 4, shift: 6, vary: 0.015, seed: 53 }),
   ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
 };
@@ -179,8 +184,10 @@ function tileTex(fam, vertical, running) {
 const FLOOR_OPTS = {
   walden: { label: 'Walden Stone White 12×24, 1/3 offset', cost: 'check price with The Tile Shop',
     product: { name: 'Walden Stone White porcelain 12×24', store: 'The Tile Shop', url: 'https://www.tileshop.com/products/walden-stone-white-porcelain-wall-and-floor-tile-12-x-24-in-681057' } },
-  terrazzo: { label: 'Terrazzo-look porcelain 24×24', cost: '≈ $6.35/sq ft',
+  terrazzo: { label: 'Terrazzo-look porcelain 24×24, beige', cost: '≈ $6.35/sq ft',
     product: { name: 'Giorbello terrazzo-look porcelain 24×24', store: 'Home Depot', url: 'https://www.homedepot.com/p/Giorbello-Italian-Argos-24-in-x-24-in-x-8mm-Matte-Terrazzo-Look-Porcelain-Floor-and-Wall-Tile-White-5PCS-19-38-sq-ft-Case-G8404/336096184' } },
+  sacra: { label: 'Sacra Calacatta terrazzo 24×24, honed (marble chips in resin)', cost: '$18.95/sq ft (≈ $735, 10 boxes)',
+    product: { name: 'Terrazzo Italy Sacra Calacatta White 24×24 honed', store: 'TileBar', url: 'https://www.tilebar.com/product/terrazzo-italy-sacra-calacatta-24x24-honed-marble-tile.html' } },
   ceramic: { label: 'White matte ceramic 4×12, running bond', cost: '$1.99/piece',
     product: { name: 'Adessi White Picket matte ceramic 4×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/white-picket-matte-ceramic-tile-100465152.html' } },
   ceramic12: { label: 'White matte 12×24, 1/3 offset', cost: '$2.99/sq ft',
@@ -624,7 +631,8 @@ function App() {
               <span>Floor</span>
               <select value={floor} onChange={(ev) => setFloor(ev.target.value)}>
                 <option value="walden">Walden stone 12×24</option>
-                <option value="terrazzo">Terrazzo 24×24</option>
+                <option value="terrazzo">Terrazzo-look 24×24, beige</option>
+                <option value="sacra">Sacra Calacatta 24×24</option>
                 <option value="ceramic">White ceramic 4×12</option>
                 <option value="ceramic12">White matte 12×24</option>
               </select>
@@ -703,5 +711,6 @@ function App() {
 
 WALDEN_IMG.src = waldenUrl;
 TERRAZZO_IMG.src = terrazzoUrl;
-Promise.all([WALDEN_IMG.decode().catch(() => {}), TERRAZZO_IMG.decode().catch(() => {})])
+SACRA_IMGS[0].src = sacra1Url; SACRA_IMGS[1].src = sacra2Url;
+Promise.all([WALDEN_IMG, TERRAZZO_IMG, ...SACRA_IMGS].map((im) => im.decode().catch(() => {})))
   .finally(() => createRoot(document.getElementById('root')).render(<App />));
