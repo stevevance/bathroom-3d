@@ -129,6 +129,7 @@ function waldenTex() {
 const FLOORS = {
   walden: () => waldenTex(),
   terrazzo: () => terrazzoTex(),
+  ceramic: () => rowTiles({ color: '#f2f1ed', grout: '#cdc9c0', tw: 12, th: 4, rows: 8, reps: 4, shift: 6, vary: 0.015, seed: 53 }),
 };
 const texCache = {};
 function tileTex(fam, vertical, running) {
@@ -140,11 +141,15 @@ function tileTex(fam, vertical, running) {
   return texCache[k];
 }
 
-const SETS = {
-  A: { name: 'All-In Cobalt', floor: 'walden', floorLabel: 'Walden Stone White 12×24, 1/3 offset', wall: 'cobalt', orient: 'vertical', bsFam: 'cobalt', cost: 'Tile cost ≈ $925 cobalt + Walden' },
-  B: { name: 'Cobalt Tub, White Room', floor: 'walden', floorLabel: 'Walden Stone White 12×24', wall: 'cobalt', orient: 'vertical', bsFam: 'white', cost: 'Tile cost ≈ $925 cobalt + Walden + 1 case white' },
-  C: { name: 'Mid-Century Terrazzo', floor: 'terrazzo', floorLabel: 'Terrazzo-look porcelain 24×24', wall: 'cobalt', orient: 'horizontal', bsFam: 'white', cost: 'Tile cost ≈ $925 cobalt + ~$214 terrazzo' },
-  D: { name: 'Softer Teal', floor: 'walden', floorLabel: 'Walden Stone White 12×24', wall: 'marine', orient: 'horizontal', bsFam: 'white', cost: 'Tile cost: check Color Mind availability with The Tile Shop' },
+const FLOOR_OPTS = {
+  walden: { label: 'Walden Stone White 12×24, 1/3 offset', short: 'Walden 12×24', cost: 'check price with The Tile Shop' },
+  terrazzo: { label: 'Terrazzo-look porcelain 24×24', short: 'terrazzo 24×24', cost: '≈ $214' },
+  ceramic: { label: 'White matte ceramic 4×12, running bond', short: 'white ceramic 4×12', cost: 'budget' },
+};
+const WALL_OPTS = {
+  cobalt: { label: 'Pure Cobalt glass 3×12', cost: '≈ $925' },
+  marine: { label: 'Color Mind Marine 3×10', cost: 'check availability with The Tile Shop' },
+  white: { label: 'White 3×12 subway', cost: '≈ $230' },
 };
 
 function useTextures() {
@@ -174,8 +179,8 @@ function Panel({ w, h, pos, rot, color = PAINT, map, rough = 0.85, metal = 0, re
 }
 const ROT = { floor: [-Math.PI / 2, 0, 0], ceil: [Math.PI / 2, 0, 0], left: [0, Math.PI / 2, 0], right: [0, -Math.PI / 2, 0], back: [0, Math.PI, 0], front: [0, 0, 0] };
 
-function Room({ set, tex, opt }) {
-  const s = SETS[set];
+function Room({ tex, opt }) {
+  const s = { floor: opt.floor, wall: opt.wall };
   const vlen = opt.vanW;
   const running = opt.bond === 'running';
   const wallTex = tileTex(s.wall, opt.orient === 'vertical', running);
@@ -191,7 +196,7 @@ function Room({ set, tex, opt }) {
   const wallRough = FAM[s.wall].rough;
   const e = 0.25; // tile proud of the wall
   const tileH = H - TUBH;
-  const floorMap = useMemo(() => sized(tex[s.floor], W, L), [set]);
+  const floorMap = useMemo(() => sized(tex[s.floor], W, L), [s.floor]);
   const backMap = useMemo(() => sized(wallTex, W, tileH), [wallKey]);
   const endMap = useMemo(() => sized(wallTex, TUBD, tileH), [wallKey]);
   const bsMap = useMemo(() => sized(bsTex, vlen, bsH), [bsKey, vlen, bsH]);
@@ -378,7 +383,7 @@ function Capture({ capRef }) {
   useEffect(() => { capRef.current = () => { gl.render(scene, camera); return gl.domElement; }; }, [gl, scene, camera]);
   return null;
 }
-function Scene({ set, view, nonce, opt, capRef }) {
+function Scene({ view, nonce, opt, capRef }) {
   const tex = useTextures();
   const controls = useRef();
   return (
@@ -390,7 +395,7 @@ function Scene({ set, view, nonce, opt, capRef }) {
       <directionalLight position={[-60, 220, -80]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-120} shadow-camera-right={120} shadow-camera-top={120} shadow-camera-bottom={-120} shadow-camera-far={600} shadow-bias={-0.0004} />
       <pointLight position={[W / 2, H - 6, L / 2 - 10]} intensity={2500} distance={260} decay={2} />
-      <Room set={set} tex={tex} opt={opt} />
+      <Room tex={tex} opt={opt} />
       <OrbitControls ref={controls} target={CENTER} enableDamping dampingFactor={0.08} minDistance={20} maxDistance={420} />
       <CameraRig view={view} nonce={nonce} controls={controls} />
       <Capture capRef={capRef} />
@@ -399,17 +404,21 @@ function Scene({ set, view, nonce, opt, capRef }) {
 }
 
 function App() {
-  const [set, setSet] = useState(() => { const h = location.hash.replace('#set-', '').toUpperCase(); return SETS[h] ? h : 'A'; });
+  const [floor, setFloor] = useState('walden');
+  const [wall, setWall] = useState('cobalt');
   const [view, setView] = useState('overview');
   const [nonce, setNonce] = useState(0);
-  const [bs, setBs] = useState(() => (SETS[set].bsFam === 'white' ? 'subway' : 'set'));
+  const [bs, setBs] = useState('ceramic');
   const [rows, setRows] = useState(2);
   const [vanW, setVanW] = useState(31);
   const [bond, setBond] = useState('running');
-  const [orient, setOrient] = useState(() => SETS[set].orient);
+  const [orient, setOrient] = useState('vertical');
   const [ceramicH, setCeramicH] = useState(4);
-  useEffect(() => { setOrient(SETS[set].orient); setBs(SETS[set].bsFam === 'white' ? 'subway' : 'set'); }, [set]);
-  const opt = { bs, rows, vanW, bond, orient, ceramicH };
+  const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall };
+  const bondTxt = bond === 'stack' ? 'stacked' : 'running bond';
+  const bsTxt = bs === 'ceramic' ? `solid white ceramic, ${ceramicH}"`
+    : bs === 'floor' ? `floor tile, one 12" course`
+    : `${bs === 'subway' ? WALL_OPTS.white.label : WALL_OPTS[wall].label}, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : wall].th}")`;
   const clear = TOILET_Z - (VAN.z0 + vanW);
   const capRef = useRef(null);
   const [dl, setDl] = useState(null);
@@ -439,14 +448,12 @@ function App() {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
     g.drawImage(src, 0, 0);
     g.fillStyle = '#1d1d1b'; g.font = `600 ${Math.round(capH * 0.38)}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle';
-    const fs = SETS[set];
-    const bsTxt = bs === 'subway' ? 'white subway backsplash' : 'tub-tile backsplash';
-    g.fillText(`Floor 2 bath · Set ${set}: ${fs.name}`, capH * 0.4, src.height + capH * 0.36);
+    g.fillText(`Floor 2 bath · ${WALL_OPTS[wall].label} tub walls, ${orient} ${bondTxt}`, capH * 0.4, src.height + capH * 0.36);
     g.fillStyle = '#5f5d58'; g.font = `400 ${Math.round(capH * 0.3)}px Inter, system-ui, sans-serif`;
-    g.fillText(`${FAM[fs.wall].label}, ${orient} ${bond === 'stack' ? 'stack' : 'running'} bond · ${bsTxt}, ${rows} tiles tall · ${vanW}" vanity · ${fs.floorLabel}`, capH * 0.4, src.height + capH * 0.72);
+    g.fillText(`Floor: ${FLOOR_OPTS[floor].label} · backsplash: ${bsTxt} · ${vanW}" vanity`, capH * 0.4, src.height + capH * 0.72);
     const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
     try {
-      await dl.save({ filename: `floor2-bath-set-${set.toLowerCase()}-${view}.png`, data: blob });
+      await dl.save({ filename: `floor2-bath-${wall}-${floor}-${view}.png`, data: blob });
       setSaveMsg('Saved');
     } catch (e) {
       const c = e && e.code;
@@ -457,24 +464,16 @@ function App() {
     }
     setTimeout(() => setSaveMsg(''), 4000);
   };
-  useEffect(() => { try { history.replaceState(null, '', '#set-' + set.toLowerCase()); } catch (e) {} }, [set]);
-  const s = SETS[set];
   return (
     <div className="app">
       <header className="bar">
-        <div className="ttl"><h1>Floor 2 owner bath</h1><span>5'-6" × 8'-6" · drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom</span></div>
-        <div className="seg" role="group" aria-label="Tile set">
-          {Object.keys(SETS).map((k) => (
-            <button key={k} className={k === set ? 'on' : ''} aria-pressed={k === set} onClick={() => setSet(k)}>
-              <b>{k}</b> {SETS[k].name}
-            </button>
-          ))}
-        </div>
+        <div className="ttl"><h1>Owner bath in 3D</h1><span>5'-6" × 8'-6" · drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom</span></div>
+
       </header>
       <div className="stage">
         <div className="view3d">
         <Canvas shadows="percentage" gl={{ toneMappingExposure: 0.85 }} dpr={[1, 2]} camera={{ fov: 50, near: 1, far: 2000, position: VIEWS.overview.pos }}>
-            <Scene set={set} view={view} nonce={nonce} opt={opt} capRef={capRef} />
+            <Scene view={view} nonce={nonce} opt={opt} capRef={capRef} />
           </Canvas>
         </div>
         <div className="views" role="group" aria-label="Camera">
@@ -484,20 +483,32 @@ function App() {
           {dl && <button className="save" onClick={savePng} aria-label="Save this view as a PNG image">{saveMsg || 'Save PNG'}</button>}
         </div>
         <aside className="card">
-          <h2>Set {set} · {s.name}</h2>
+          <h2>Finishes</h2>
           <ul>
-            <li>Floor: {s.floorLabel}</li>
-            <li>Tub walls: {FAM[s.wall].label}, {orient} {bond === 'stack' ? 'stack' : 'running'} bond</li>
-            <li>Backsplash: {bs === 'ceramic'
-              ? `one solid white ceramic piece matching the sink, ${ceramicH}" tall`
-              : bs === 'floor'
-              ? `the floor tile (${s.floorLabel.split(',')[0]}), one 12" course`
-              : `${bs === 'subway' ? FAM.white.label : 'the same ' + (s.wall === 'cobalt' ? 'cobalt' : 'Color Mind Marine')}, horizontal ${bond === 'stack' ? 'stack' : 'running'} bond, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : s.wall].th}")`}</li>
-            <li>{s.cost}</li>
+            <li>Floor: {FLOOR_OPTS[floor].label}</li>
+            <li>Tub walls: {WALL_OPTS[wall].label}, {orient} {bondTxt}</li>
+            <li>Backsplash: {bsTxt}</li>
+            <li>Tile cost: tub walls {WALL_OPTS[wall].cost}; floor {FLOOR_OPTS[floor].cost}</li>
           </ul>
           <div className="opts">
             <label className="opt">
-              <span>Tub walls</span>
+              <span>Floor</span>
+              <select value={floor} onChange={(ev) => setFloor(ev.target.value)}>
+                <option value="walden">Walden stone 12×24</option>
+                <option value="terrazzo">Terrazzo 24×24</option>
+                <option value="ceramic">White ceramic 4×12</option>
+              </select>
+            </label>
+            <label className="opt">
+              <span>Tub tile</span>
+              <select value={wall} onChange={(ev) => setWall(ev.target.value)}>
+                <option value="cobalt">Cobalt glass 3×12</option>
+                <option value="marine">Teal (Color Mind Marine)</option>
+                <option value="white">White subway 3×12</option>
+              </select>
+            </label>
+            <label className="opt">
+              <span>Tub layout</span>
               <select value={orient + '-' + bond} onChange={(ev) => { const [o, b] = ev.target.value.split('-'); setOrient(o); setBond(b); }}>
                 <option value="vertical-running">Vertical, running bond</option>
                 <option value="vertical-stack">Vertical, stacked</option>
@@ -508,7 +519,7 @@ function App() {
             <label className="opt">
               <span>Backsplash</span>
               <select value={bs} onChange={(ev) => setBs(ev.target.value)}>
-                <option value="set">Tub tile</option>
+                <option value="set">Same as tub tile</option>
                 <option value="subway">White subway</option>
                 <option value="floor">Floor tile, 12"</option>
                 <option value="ceramic">Solid ceramic</option>

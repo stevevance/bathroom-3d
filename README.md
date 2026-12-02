@@ -2,8 +2,10 @@
 
 An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom.
 
-- Four tile sets: all-in cobalt glass, cobalt tub with a white room, mid-century terrazzo, and a softer teal
-- Toggles for running vs. stacked bond, horizontal vs. vertical tile, backsplash tile and height (2 or 3 tiles), and a 25" or 31" vanity
+- Floor: Walden stone-look 12×24, terrazzo-look 24×24, or white ceramic 4×12
+- Tub walls: cobalt glass, deep teal ceramic or white subway, laid vertically or horizontally in running or stacked bond
+- Backsplash: the tub tile, white subway, the floor tile, or a single solid ceramic piece matching the sink
+- A 25" or 31" vanity
 - Camera presets and a live readout of toilet clearances
 
 Built with [react-three-fiber](https://github.com/pmndrs/react-three-fiber), [drei](https://github.com/pmndrs/drei) and [three.js](https://threejs.org). Tile patterns are drawn in code at true size; the floor uses a photo of the tile face.
