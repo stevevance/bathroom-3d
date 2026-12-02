@@ -160,6 +160,12 @@ const FLOORS = {
   ceramic: () => rowTiles({ color: '#f2f1ed', grout: '#cdc9c0', tw: 12, th: 4, rows: 8, reps: 4, shift: 6, vary: 0.015, seed: 53 }),
   ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
 };
+const BASE_H = 4.3; // Bright White Ice cove base: 6" long x ~4.3" tall
+let baseTexCache = null;
+function baseTex() {
+  if (!baseTexCache) baseTexCache = rowTiles({ color: '#f8f8f6', grout: '#d6d3cc', tw: 6, th: BASE_H, rows: 1, reps: 4, shift: 0, gloss: true, vary: 0.01, seed: 83 });
+  return baseTexCache;
+}
 const texCache = {};
 function tileTex(fam, vertical, running) {
   const k = fam + (vertical ? 'V' : 'H') + (running ? 'R' : 'S');
@@ -192,6 +198,7 @@ const WALL_OPTS = {
   white4: { label: 'White subway 4×12', cost: '≈ $3.28/sq ft',
     product: { name: 'MSI White Glossy ceramic subway 4×12', store: 'Home Depot', url: 'https://www.homedepot.com/p/MSI-White-4-in-x-12-in-Glossy-Ceramic-Subway-Wall-Tile-4-84-sq-ft-Case-NWHIGLO4X12-N/316319159' } },
 };
+const BASE_PRODUCT = { name: 'Bright White Ice ceramic cove base 4×6', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/bright-white-ice-ceramic-cove-base-100193747.html' };
 const VANITY_FINISHES = { brown: 'brown oak effect', oak: 'oak effect' };
 const VANITY_PRODUCT = { name: 'IKEA ÄNGSJÖN / ORRSJÖN vanity', store: 'IKEA', url: 'https://www.ikea.com/us/en/search/?q=angsjon%20orrsjon' };
 
@@ -270,6 +277,7 @@ function Room({ tex, opt }) {
       {bsCeramic ? (
         <RoundedBox key={'cer' + vlen + bsH} args={[0.5, bsH, vlen]} radius={0.2} smoothness={4} position={[W - 0.25, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} castShadow receiveShadow>{white}</RoundedBox>
       ) : <Panel key={bsKey + vlen + bsH} w={vlen} h={bsH} pos={[W - e, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} rot={ROT.right} map={bsMap} rough={bsRough} />}
+      {opt.base === 'cove' && <CoveBase />}
       <Tub />
       <Toilet />
       <Vanity tex={tex} len={vlen} finish={opt.vanFinish} />
@@ -289,6 +297,27 @@ function Door() {
         <boxGeometry args={[1.4, 80, 30]} /><meshStandardMaterial color="#f7f6f2" roughness={0.5} />
       </mesh>
       <mesh position={[2.3, 36, 28]}><sphereGeometry args={[1.1, 16, 16]} />{chrome}</mesh>
+    </group>
+  );
+}
+// Ceramic cove base along every exposed wall at the floor: both side walls up to the tub, and the door wall beside the opening.
+function CoveBase() {
+  const runs = useMemo(() => {
+    const e = 0.45, h = BASE_H, tubFront = L - TUBD;
+    const mk = (len) => sized(baseTex(), len, h);
+    return [
+      { len: tubFront, pos: [e, h / 2, tubFront / 2], rot: ROT.left, map: mk(tubFront), cap: [e / 2, h, tubFront / 2], capArgs: [e, 0.35, tubFront] },
+      { len: tubFront, pos: [W - e, h / 2, tubFront / 2], rot: ROT.right, map: mk(tubFront), cap: [W - e / 2, h, tubFront / 2], capArgs: [e, 0.35, tubFront] },
+      { len: W - 30, pos: [30 + (W - 30) / 2, h / 2, e], rot: ROT.front, map: mk(W - 30), cap: [30 + (W - 30) / 2, h, e / 2], capArgs: [W - 30, 0.35, e] },
+    ];
+  }, []);
+  return (
+    <group>
+      {runs.map((rn, i) => (
+        <group key={i}>
+          <Panel w={rn.len} h={BASE_H} pos={rn.pos} rot={rn.rot} map={rn.map} rough={0.15} />
+        </group>
+      ))}
     </group>
   );
 }
@@ -447,17 +476,18 @@ function Scene({ view, nonce, opt, capRef }) {
 }
 
 // ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
-const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown' };
+const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove' };
 function encodeCombo(c) {
   const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : 'run');
   const bsCode = c.bs === 'set' ? 'tub' + c.rows : c.bs === 'subway' ? 'subway' + c.rows : c.bs === 'ceramic' ? 'ceramic' + c.ceramicH : 'floor';
-  return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW + (c.vanFinish === 'oak' ? 'oak' : '')].join('-');
+  return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW + (c.vanFinish === 'oak' ? 'oak' : '')].concat(c.base === 'none' ? ['nobase'] : []).join('-');
 }
 function decodeCombo(hash) {
   const c = { ...DEFAULTS };
   const parts = String(hash || '').replace(/^#/, '').toLowerCase().split('-');
-  if (parts.length !== 5) return c;
-  const [f, w, lay, b, v] = parts;
+  if (parts.length !== 5 && parts.length !== 6) return c;
+  const [f, w, lay, b, v, extra] = parts;
+  if (extra === 'nobase') c.base = 'none';
   if (FLOOR_OPTS[f]) c.floor = f;
   if (WALL_OPTS[w]) c.wall = w;
   const lm = /^([vh])(run|stack)$/.exec(lay);
@@ -480,10 +510,11 @@ function App() {
   const [rows, setRows] = useState(init.rows);
   const [vanW, setVanW] = useState(init.vanW);
   const [vanFinish, setVanFinish] = useState(init.vanFinish);
+  const [base, setBase] = useState(init.base);
   const [bond, setBond] = useState(init.bond);
   const [orient, setOrient] = useState(init.orient);
   const [ceramicH, setCeramicH] = useState(init.ceramicH);
-  const combo = encodeCombo({ floor, wall, orient, bond, bs, rows, ceramicH, vanW, vanFinish });
+  const combo = encodeCombo({ floor, wall, orient, bond, bs, rows, ceramicH, vanW, vanFinish, base });
   // keep the address in step with the choices, and follow links / back-forward
   useEffect(() => {
     try { if (location.hash.replace(/^#/, '') !== combo) history.replaceState(null, '', '#' + combo); } catch (e) {}
@@ -491,7 +522,7 @@ function App() {
   useEffect(() => {
     const onHash = () => {
       const c = decodeCombo(location.hash);
-      setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW); setVanFinish(c.vanFinish);
+      setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW); setVanFinish(c.vanFinish); setBase(c.base);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -504,7 +535,7 @@ function App() {
     catch (e) { setCopied('Copy the address bar'); }
     setTimeout(() => setCopied(''), 3000);
   };
-  const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall, vanFinish };
+  const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall, vanFinish, base };
   const bondTxt = bond === 'stack' ? 'stacked' : 'running bond';
   const bsTxt = bs === 'ceramic' ? `solid white ceramic, ${ceramicH}"`
     : bs === 'floor' ? `floor tile, one 12" course`
@@ -578,7 +609,8 @@ function App() {
             <li>Floor: {FLOOR_OPTS[floor].label}</li>
             <li>Tub walls: {WALL_OPTS[wall].label}, {orient} {bondTxt}</li>
             <li>Backsplash: {bsTxt}</li>
-            <li>Tile cost: tub walls {WALL_OPTS[wall].cost}; floor {FLOOR_OPTS[floor].cost}</li>
+            {base === 'cove' && <li>Wall base: white glossy ceramic cove base, 4×6</li>}
+            <li>Tile cost: tub walls {WALL_OPTS[wall].cost}; floor {FLOOR_OPTS[floor].cost}{base === 'cove' ? '; base ≈ $72 (33 pieces)' : ''}</li>
           </ul>
           <div className="opts">
             <label className="opt">
@@ -630,6 +662,8 @@ function App() {
               {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
             <div className="opt sub"><span>Finish</span><div className="mini" role="group" aria-label="Vanity finish">
               {[['brown', 'Brown oak'], ['oak', 'Oak']].map(([k, l]) => <button key={k} className={vanFinish === k ? 'on' : ''} aria-pressed={vanFinish === k} onClick={() => setVanFinish(k)}>{l}</button>)}</div></div>
+            <div className="opt"><span>Wall base</span><div className="mini" role="group" aria-label="Wall base">
+              {[['cove', 'Cove base'], ['none', 'None']].map(([k, l]) => <button key={k} className={base === k ? 'on' : ''} aria-pressed={base === k} onClick={() => setBase(k)}>{l}</button>)}</div></div>
             <p className={'clear' + (clear < 15 || L - TUBD - TOILET_Z < 15 ? ' warn' : '')}>Toilet clearance: {clear}" to vanity · {L - TUBD - TOILET_Z}" to tub (15" min)</p>
           </div>
           <div className="permalink">
@@ -645,6 +679,7 @@ function App() {
                 ['Backsplash', bs === 'ceramic' ? { name: 'solid white ceramic piece cut to fit; match the sink (ask the installer or a fabricator)', store: '', url: null }
                   : bs === 'floor' ? FLOOR_OPTS[floor].product
                   : bs === 'subway' ? WALL_OPTS.white.product : WALL_OPTS[wall].product],
+                ...(base === 'cove' ? [['Wall base', BASE_PRODUCT]] : []),
                 ['Vanity', { ...VANITY_PRODUCT, name: `${VANITY_PRODUCT.name}, ${VANITY_FINISHES[vanFinish]}, ${vanW}"` }],
               ].map(([k, p]) => (
                 <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
