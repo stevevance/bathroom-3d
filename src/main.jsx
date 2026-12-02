@@ -183,10 +183,11 @@ function Room({ set, tex, opt }) {
   // backsplash: always horizontal, 2 or 3 tiles tall, same bond as the tub walls
   // 'set' = match the tub-wall tile; 'floor' = one course (12") of the floor tile, laid horizontally
   const bsFloor = opt.bs === 'floor';
+  const bsCeramic = opt.bs === 'ceramic'; // one solid piece matching the sink
   const bsFam = opt.bs === 'subway' ? 'white' : s.wall;
   const bsTex = bsFloor ? tex[s.floor] : tileTex(bsFam, false, running);
   const bsKey = bsFloor ? 'floor-' + s.floor : bsFam + opt.bond;
-  const bsH = bsFloor ? 12 : opt.rows * FAM[bsFam].th;
+  const bsH = bsCeramic ? opt.ceramicH : bsFloor ? 12 : opt.rows * FAM[bsFam].th;
   const wallRough = FAM[s.wall].rough;
   const e = 0.25; // tile proud of the wall
   const tileH = H - TUBH;
@@ -218,7 +219,9 @@ function Room({ set, tex, opt }) {
         </mesh>
       ))}
       {/* backsplash on right wall above vanity */}
-      <Panel key={bsKey + vlen + bsH} w={vlen} h={bsH} pos={[W - e, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} rot={ROT.right} map={bsMap} rough={bsRough} />
+      {bsCeramic ? (
+        <RoundedBox key={'cer' + vlen + bsH} args={[0.5, bsH, vlen]} radius={0.2} smoothness={4} position={[W - 0.25, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} castShadow receiveShadow>{white}</RoundedBox>
+      ) : <Panel key={bsKey + vlen + bsH} w={vlen} h={bsH} pos={[W - e, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} rot={ROT.right} map={bsMap} rough={bsRough} />}
       <Tub />
       <Toilet />
       <Vanity tex={tex} len={vlen} />
@@ -404,8 +407,9 @@ function App() {
   const [vanW, setVanW] = useState(31);
   const [bond, setBond] = useState('running');
   const [orient, setOrient] = useState(() => SETS[set].orient);
+  const [ceramicH, setCeramicH] = useState(4);
   useEffect(() => { setOrient(SETS[set].orient); setBs(SETS[set].bsFam === 'white' ? 'subway' : 'set'); }, [set]);
-  const opt = { bs, rows, vanW, bond, orient };
+  const opt = { bs, rows, vanW, bond, orient, ceramicH };
   const clear = TOILET_Z - (VAN.z0 + vanW);
   const capRef = useRef(null);
   const [dl, setDl] = useState(null);
@@ -484,30 +488,45 @@ function App() {
           <ul>
             <li>Floor: {s.floorLabel}</li>
             <li>Tub walls: {FAM[s.wall].label}, {orient} {bond === 'stack' ? 'stack' : 'running'} bond</li>
-            <li>Backsplash: {bs === 'floor'
+            <li>Backsplash: {bs === 'ceramic'
+              ? `one solid white ceramic piece matching the sink, ${ceramicH}" tall`
+              : bs === 'floor'
               ? `the floor tile (${s.floorLabel.split(',')[0]}), one 12" course`
               : `${bs === 'subway' ? FAM.white.label : 'the same ' + (s.wall === 'cobalt' ? 'cobalt' : 'Color Mind Marine')}, horizontal ${bond === 'stack' ? 'stack' : 'running'} bond, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : s.wall].th}")`}</li>
             <li>{s.cost}</li>
           </ul>
           <div className="opts">
-            <div className="opt"><span>Tile pattern</span><div className="mini" role="group" aria-label="Tile pattern">
-              <button className={bond === 'running' ? 'on' : ''} aria-pressed={bond === 'running'} onClick={() => setBond('running')}>Running bond</button>
-              <button className={bond === 'stack' ? 'on' : ''} aria-pressed={bond === 'stack'} onClick={() => setBond('stack')}>Stacked</button></div></div>
-            <div className="opt"><span>Tub wall direction</span><div className="mini" role="group" aria-label="Tub wall tile direction">
-              <button className={orient === 'horizontal' ? 'on' : ''} aria-pressed={orient === 'horizontal'} onClick={() => setOrient('horizontal')}>Horizontal</button>
-              <button className={orient === 'vertical' ? 'on' : ''} aria-pressed={orient === 'vertical'} onClick={() => setOrient('vertical')}>Vertical</button></div></div>
-            <div className="opt"><span>Backsplash</span><div className="mini" role="group" aria-label="Backsplash">
-              <button className={bs === 'set' ? 'on' : ''} aria-pressed={bs === 'set'} onClick={() => setBs('set')}>Tub tile</button>
-              <button className={bs === 'floor' ? 'on' : ''} aria-pressed={bs === 'floor'} onClick={() => setBs('floor')}>Floor tile</button>
-              <button className={bs === 'subway' ? 'on' : ''} aria-pressed={bs === 'subway'} onClick={() => setBs('subway')}>White subway</button></div></div>
-            <div className="opt"><span>Backsplash height</span><div className="mini" role="group" aria-label="Backsplash height">
-              {[2, 3].map((n) => <button key={n} disabled={bs === 'floor'} className={rows === n && bs !== 'floor' ? 'on' : ''} aria-pressed={rows === n && bs !== 'floor'} onClick={() => setRows(n)}>{n} tiles</button>)}</div></div>
-            <div className="opt"><span>Vanity width</span><div className="mini" role="group" aria-label="Vanity width">
+            <label className="opt">
+              <span>Tub walls</span>
+              <select value={orient + '-' + bond} onChange={(ev) => { const [o, b] = ev.target.value.split('-'); setOrient(o); setBond(b); }}>
+                <option value="vertical-running">Vertical, running bond</option>
+                <option value="vertical-stack">Vertical, stacked</option>
+                <option value="horizontal-running">Horizontal, running bond</option>
+                <option value="horizontal-stack">Horizontal, stacked</option>
+              </select>
+            </label>
+            <label className="opt">
+              <span>Backsplash</span>
+              <select value={bs} onChange={(ev) => setBs(ev.target.value)}>
+                <option value="set">Tub tile</option>
+                <option value="subway">White subway</option>
+                <option value="floor">Floor tile, 12"</option>
+                <option value="ceramic">Solid ceramic</option>
+              </select>
+            </label>
+            {(bs === 'set' || bs === 'subway') && (
+              <div className="opt"><span>Height</span><div className="mini" role="group" aria-label="Backsplash height">
+                {[2, 3].map((n) => <button key={n} className={rows === n ? 'on' : ''} aria-pressed={rows === n} onClick={() => setRows(n)}>{n} tiles</button>)}</div></div>
+            )}
+            {bs === 'ceramic' && (
+              <div className="opt"><span>Height</span><div className="mini" role="group" aria-label="Ceramic backsplash height">
+                {[4, 6].map((n) => <button key={n} className={ceramicH === n ? 'on' : ''} aria-pressed={ceramicH === n} onClick={() => setCeramicH(n)}>{n}"</button>)}</div></div>
+            )}
+            <div className="opt"><span>Vanity</span><div className="mini" role="group" aria-label="Vanity width">
               {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
-            <p className={'clear' + (clear < 15 ? ' warn' : '')}>Toilet centerline to vanity edge: about {clear}" (15" minimum){clear < 15 ? ' — too tight' : ''}</p>
-            <p className="clear">Toilet centerline to tub: {L - TUBD - TOILET_Z}" (15" minimum) · vanity sits {VAN.z0}" from the door wall</p>
+            <p className={'clear' + (clear < 15 || L - TUBD - TOILET_Z < 15 ? ' warn' : '')}>Toilet clearance: {clear}" to vanity · {L - TUBD - TOILET_Z}" to tub (15" min)</p>
           </div>
-          <p className="fine">Vanity: IKEA Ängsjön, brown oak effect, 21¾" deep. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan.</p>
+          <details className="fine"><summary>Notes</summary>Vanity: IKEA Ängsjön, brown oak effect, 21¾" deep, {VAN.z0}" from the door wall. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan.</details>
         </aside>
 
       </div>
