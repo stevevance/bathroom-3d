@@ -3,7 +3,7 @@
 An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options. Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom.
 
 - Floor: Walden stone-look 12×24, terrazzo-look 24×24, white ceramic 4×12, or white matte 12×24
-- Tub walls: cobalt glass, deep teal ceramic, or white subway in 3×12 or 4×12, laid vertically or horizontally in running or stacked bond
+- Tub walls: cobalt or thyme green glass, deep teal ceramic, or white subway in 3×12 or 4×12, laid vertically or horizontally in running or stacked bond
 - Backsplash: the tub tile, white subway, the floor tile, or a single solid ceramic piece matching the sink
 - A 25" or 31" vanity in brown oak or oak effect
 - Links to the products for the current selection, under Notes and products
@@ -16,7 +16,7 @@ An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options.
 | Part | Values |
 |---|---|
 | floor | `walden`, `terrazzo`, `ceramic`, `ceramic12` |
-| tubtile | `cobalt`, `marine`, `white`, `white4` |
+| tubtile | `cobalt`, `thyme`, `marine`, `white`, `white4` |
 | layout | `vrun`, `vstack`, `hrun`, `hstack` |
 | backsplash | `tub2`, `tub3`, `subway2`, `subway3`, `floor`, `ceramic4`, `ceramic6` |
 | vanity | `v25`, `v31` (brown oak), `v25oak`, `v31oak` (oak effect) |

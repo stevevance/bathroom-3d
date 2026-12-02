@@ -99,6 +99,8 @@ const FAM = {
   // Color Mind Marine BR (Tile Shop): deep petrol teal, sampled from the jkath bath photos (#0b2e33 median, #2d4d53 lit)
   marine: { color: '#173f45', grout: '#dfe2e1', tw: 10, th: 3, vary: 0.06, rough: 0.2, label: 'Color Mind Marine 3×10, glossy ceramic', seed: 19 },
   white: { color: '#f6f6f3', grout: '#d6d4ce', tw: 12, th: 3, vary: 0.01, rough: 0.15, label: 'white 3×12 subway', seed: 23 },
+  // Pure Thyme (Floor & Decor): muted sage green glass, sampled from the product and room photos (#5b7b56)
+  thyme: { color: '#5b7b56', grout: '#e7ebe4', tw: 12, th: 3, vary: 0.05, rough: 0.06, label: 'Pure Thyme glass 3×12', seed: 37 },
   white4: { color: '#f7f7f5', grout: '#d6d4ce', tw: 12, th: 4, vary: 0.01, rough: 0.15, label: 'white 4×12 subway', seed: 29 },
 };
 // Walden Stone White 12x24, built from a photo of the actual tile face.
@@ -156,6 +158,8 @@ const FLOOR_OPTS = {
 const WALL_OPTS = {
   cobalt: { label: 'Pure Cobalt glass 3×12', cost: '≈ $925',
     product: { name: 'Pure Cobalt glass 3×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/glass-tile/pure-cobalt-glass-tile-101328086.html' } },
+  thyme: { label: 'Pure Thyme glass 3×12', cost: '≈ $925',
+    product: { name: 'Pure Thyme glass 3×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/glass-tile/pure-thyme-glass-tile-101328128.html' } },
   marine: { label: 'Color Mind Marine 3×10', cost: 'check availability with The Tile Shop',
     product: { name: 'Color Mind Marine BR ceramic 3×10', store: 'The Tile Shop (listing removed; ask in store)', url: null } },
   white: { label: 'White subway 3×12', cost: '≈ $230',
@@ -565,6 +569,7 @@ function App() {
               <span>Tub tile</span>
               <select value={wall} onChange={(ev) => setWall(ev.target.value)}>
                 <option value="cobalt">Cobalt glass 3×12</option>
+                <option value="thyme">Thyme green glass 3×12</option>
                 <option value="marine">Teal (Color Mind Marine)</option>
                 <option value="white">White subway 3×12</option>
                 <option value="white4">White subway 4×12</option>
