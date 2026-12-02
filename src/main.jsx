@@ -301,21 +301,28 @@ function Door() {
   );
 }
 // Ceramic cove base along every exposed wall at the floor: both side walls up to the tub, and the door wall beside the opening.
+// Each run is a solid piece 1/2" proud of the wall, hidden whenever its wall is cut away for the dollhouse view.
+const BASE_D = 0.5;
 function CoveBase() {
+  const refs = useRef([]);
   const runs = useMemo(() => {
-    const e = 0.45, h = BASE_H, tubFront = L - TUBD;
+    const h = BASE_H, d = BASE_D, tubFront = L - TUBD, f = d + 0.02;
     const mk = (len) => sized(baseTex(), len, h);
     return [
-      { len: tubFront, pos: [e, h / 2, tubFront / 2], rot: ROT.left, map: mk(tubFront), cap: [e / 2, h, tubFront / 2], capArgs: [e, 0.35, tubFront] },
-      { len: tubFront, pos: [W - e, h / 2, tubFront / 2], rot: ROT.right, map: mk(tubFront), cap: [W - e / 2, h, tubFront / 2], capArgs: [e, 0.35, tubFront] },
-      { len: W - 30, pos: [30 + (W - 30) / 2, h / 2, e], rot: ROT.front, map: mk(W - 30), cap: [30 + (W - 30) / 2, h, e / 2], capArgs: [W - 30, 0.35, e] },
+      { body: [d / 2, h / 2, tubFront / 2], size: [d, h, tubFront], face: [f, h / 2, tubFront / 2], rot: ROT.left, len: tubFront, map: mk(tubFront), show: (c) => c.x > 0.5 },
+      { body: [W - d / 2, h / 2, tubFront / 2], size: [d, h, tubFront], face: [W - f, h / 2, tubFront / 2], rot: ROT.right, len: tubFront, map: mk(tubFront), show: (c) => c.x < W - 0.5 },
+      { body: [30 + (W - 30) / 2, h / 2, d / 2], size: [W - 30, h, d], face: [30 + (W - 30) / 2, h / 2, f], rot: ROT.front, len: W - 30, map: mk(W - 30), show: (c) => c.z > 0.5 },
     ];
   }, []);
+  useFrame(({ camera }) => {
+    runs.forEach((rn, i) => { const g = refs.current[i]; if (g) g.visible = rn.show(camera.position); });
+  });
   return (
     <group>
       {runs.map((rn, i) => (
-        <group key={i}>
-          <Panel w={rn.len} h={BASE_H} pos={rn.pos} rot={rn.rot} map={rn.map} rough={0.15} />
+        <group key={i} ref={(el) => { refs.current[i] = el; }}>
+          <RoundedBox args={rn.size} radius={0.2} smoothness={3} position={rn.body} castShadow receiveShadow>{white}</RoundedBox>
+          <Panel w={rn.len} h={BASE_H - 0.3} pos={[rn.face[0], rn.face[1] - 0.1, rn.face[2]]} rot={rn.rot} map={rn.map} rough={0.15} />
         </group>
       ))}
     </group>
