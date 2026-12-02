@@ -99,6 +99,7 @@ const FAM = {
   // Color Mind Marine BR (Tile Shop): deep petrol teal, sampled from the jkath bath photos (#0b2e33 median, #2d4d53 lit)
   marine: { color: '#173f45', grout: '#dfe2e1', tw: 10, th: 3, vary: 0.06, rough: 0.2, label: 'Color Mind Marine 3×10, glossy ceramic', seed: 19 },
   white: { color: '#f6f6f3', grout: '#d6d4ce', tw: 12, th: 3, vary: 0.01, rough: 0.15, label: 'white 3×12 subway', seed: 23 },
+  white4: { color: '#f7f7f5', grout: '#d6d4ce', tw: 12, th: 4, vary: 0.01, rough: 0.15, label: 'white 4×12 subway', seed: 29 },
 };
 // Walden Stone White 12x24, built from a photo of the actual tile face.
 // Each tile is the photo flipped/rotated at random so neighbors don't repeat; 1/3 offset; 1/8" grout.
@@ -130,6 +131,7 @@ const FLOORS = {
   walden: () => waldenTex(),
   terrazzo: () => terrazzoTex(),
   ceramic: () => rowTiles({ color: '#f2f1ed', grout: '#cdc9c0', tw: 12, th: 4, rows: 8, reps: 4, shift: 6, vary: 0.015, seed: 53 }),
+  ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
 };
 const texCache = {};
 function tileTex(fam, vertical, running) {
@@ -142,15 +144,26 @@ function tileTex(fam, vertical, running) {
 }
 
 const FLOOR_OPTS = {
-  walden: { label: 'Walden Stone White 12×24, 1/3 offset', short: 'Walden 12×24', cost: 'check price with The Tile Shop' },
-  terrazzo: { label: 'Terrazzo-look porcelain 24×24', short: 'terrazzo 24×24', cost: '≈ $214' },
-  ceramic: { label: 'White matte ceramic 4×12, running bond', short: 'white ceramic 4×12', cost: 'budget' },
+  walden: { label: 'Walden Stone White 12×24, 1/3 offset', cost: 'check price with The Tile Shop',
+    product: { name: 'Walden Stone White porcelain 12×24', store: 'The Tile Shop', url: 'https://www.tileshop.com/products/walden-stone-white-porcelain-wall-and-floor-tile-12-x-24-in-681057' } },
+  terrazzo: { label: 'Terrazzo-look porcelain 24×24', cost: '≈ $214',
+    product: { name: 'Giorbello terrazzo-look porcelain 24×24', store: 'Home Depot', url: 'https://www.homedepot.com/p/Giorbello-Italian-Argos-24-in-x-24-in-x-8mm-Matte-Terrazzo-Look-Porcelain-Floor-and-Wall-Tile-White-5PCS-19-38-sq-ft-Case-G8404/336096184' } },
+  ceramic: { label: 'White matte ceramic 4×12, running bond', cost: '$1.99/piece',
+    product: { name: 'Adessi White Picket matte ceramic 4×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/white-picket-matte-ceramic-tile-100465152.html' } },
+  ceramic12: { label: 'White matte 12×24, 1/3 offset', cost: '$2.99/sq ft',
+    product: { name: 'Luxe Frost matte porcelain 12×24', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/luxe-frost-matte-porcelain-tile-101486413.html' } },
 };
 const WALL_OPTS = {
-  cobalt: { label: 'Pure Cobalt glass 3×12', cost: '≈ $925' },
-  marine: { label: 'Color Mind Marine 3×10', cost: 'check availability with The Tile Shop' },
-  white: { label: 'White 3×12 subway', cost: '≈ $230' },
+  cobalt: { label: 'Pure Cobalt glass 3×12', cost: '≈ $925',
+    product: { name: 'Pure Cobalt glass 3×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/glass-tile/pure-cobalt-glass-tile-101328086.html' } },
+  marine: { label: 'Color Mind Marine 3×10', cost: 'check availability with The Tile Shop',
+    product: { name: 'Color Mind Marine BR ceramic 3×10', store: 'The Tile Shop (listing removed; ask in store)', url: null } },
+  white: { label: 'White subway 3×12', cost: '≈ $230',
+    product: { name: 'Daltile Restore Bright White 3×12', store: 'Home Depot', url: 'https://www.homedepot.com/s/daltile%20restore%20bright%20white%203x12' } },
+  white4: { label: 'White subway 4×12', cost: '≈ $3.28/sq ft',
+    product: { name: 'MSI White Glossy ceramic subway 4×12', store: 'Home Depot', url: 'https://www.homedepot.com/p/MSI-White-4-in-x-12-in-Glossy-Ceramic-Subway-Wall-Tile-4-84-sq-ft-Case-NWHIGLO4X12-N/316319159' } },
 };
+const VANITY_PRODUCT = { name: 'IKEA ÄNGSJÖN / ORRSJÖN vanity, brown oak effect', store: 'IKEA', url: 'https://www.ikea.com/us/en/search/?q=angsjon%20orrsjon' };
 
 function useTextures() {
   return useMemo(() => { const t = {}; for (const k in FLOORS) t[k] = FLOORS[k](); t.oak = oakTex(); return t; }, []);
@@ -543,6 +556,7 @@ function App() {
                 <option value="walden">Walden stone 12×24</option>
                 <option value="terrazzo">Terrazzo 24×24</option>
                 <option value="ceramic">White ceramic 4×12</option>
+                <option value="ceramic12">White matte 12×24</option>
               </select>
             </label>
             <label className="opt">
@@ -551,6 +565,7 @@ function App() {
                 <option value="cobalt">Cobalt glass 3×12</option>
                 <option value="marine">Teal (Color Mind Marine)</option>
                 <option value="white">White subway 3×12</option>
+                <option value="white4">White subway 4×12</option>
               </select>
             </label>
             <label className="opt">
@@ -588,7 +603,21 @@ function App() {
             {inClaude ? <span>This combination's link is in the address bar and Share.</span>
               : <button onClick={copyLink} aria-label="Copy a link to this combination">{copied || 'Copy link'}</button>}
           </div>
-          <details className="fine"><summary>Notes</summary>Vanity: IKEA Ängsjön, brown oak effect, 21¾" deep, {VAN.z0}" from the door wall. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan.</details>
+          <details className="fine"><summary>Notes and products</summary>
+            <ul className="products">
+              {[
+                ['Floor', FLOOR_OPTS[floor].product],
+                ['Tub walls', WALL_OPTS[wall].product],
+                ['Backsplash', bs === 'ceramic' ? { name: 'solid white ceramic piece cut to fit; match the sink (ask the installer or a fabricator)', store: '', url: null }
+                  : bs === 'floor' ? FLOOR_OPTS[floor].product
+                  : bs === 'subway' ? WALL_OPTS.white.product : WALL_OPTS[wall].product],
+                ['Vanity', VANITY_PRODUCT],
+              ].map(([k, p]) => (
+                <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
+              ))}
+            </ul>
+            <p>Vanity is {vanW}" wide, 21¾" deep, {VAN.z0}" from the door wall. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
+          </details>
         </aside>
 
       </div>
