@@ -572,11 +572,11 @@ function App() {
               </select>
             </label>
             {(bs === 'set' || bs === 'subway') && (
-              <div className="opt"><span>Height</span><div className="mini" role="group" aria-label="Backsplash height">
+              <div className="opt sub"><span>Height</span><div className="mini" role="group" aria-label="Backsplash height">
                 {[2, 3].map((n) => <button key={n} className={rows === n ? 'on' : ''} aria-pressed={rows === n} onClick={() => setRows(n)}>{n} tiles</button>)}</div></div>
             )}
             {bs === 'ceramic' && (
-              <div className="opt"><span>Height</span><div className="mini" role="group" aria-label="Ceramic backsplash height">
+              <div className="opt sub"><span>Height</span><div className="mini" role="group" aria-label="Ceramic backsplash height">
                 {[4, 6].map((n) => <button key={n} className={ceramicH === n ? 'on' : ''} aria-pressed={ceramicH === n} onClick={() => setCeramicH(n)}>{n}"</button>)}</div></div>
             )}
             <div className="opt"><span>Vanity</span><div className="mini" role="group" aria-label="Vanity width">
