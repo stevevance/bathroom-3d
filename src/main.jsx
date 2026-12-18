@@ -7,6 +7,10 @@ import waldenUrl from './walden.jpg';
 import terrazzoUrl from './terrazzo.jpg';
 import sacra1Url from './sacra1.jpg';
 import sacra2Url from './sacra2.jpg';
+import grafito1Url from './grafito1.jpg';
+import grafito2Url from './grafito2.jpg';
+import grafito3Url from './grafito3.jpg';
+import grafito4Url from './grafito4.jpg';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ---------- room (inches). x: width (left wall x=0, right wall x=W). z: length (door wall z=0, tub wall z=L). y: up.
@@ -142,6 +146,8 @@ const FAM = {
 const WALDEN_IMG = new Image();
 const TERRAZZO_IMG = new Image();
 const SACRA_IMGS = [new Image(), new Image()];
+// The Tile Life Terrazzo Grafito (Lowe's): four tile faces cropped from Lowe's product photo
+const GRAFITO_IMGS = [new Image(), new Image(), new Image(), new Image()];
 // Terrazzo-look 24x24 from a photo of the actual tile face (Giorbello, Home Depot).
 // Square tiles laid straight; each tile is the photo rotated/flipped at random so neighbors don't repeat.
 function terrazzoPhotoTex(imgs = [TERRAZZO_IMG], grout = '#c9c1b2', seed = 71) {
@@ -193,6 +199,7 @@ const FLOORS = {
   terrazzo: () => (TERRAZZO_IMG.naturalWidth ? terrazzoPhotoTex() : terrazzoTex()),
   // TileBar Terrazzo Italy Sacra Calacatta: two tile faces cropped from TileBar's close-up photo
   sacra: () => (SACRA_IMGS[0].naturalWidth ? terrazzoPhotoTex(SACRA_IMGS, '#d9d4cb', 97) : terrazzoTex()),
+  grafito: () => (GRAFITO_IMGS[0].naturalWidth ? terrazzoPhotoTex(GRAFITO_IMGS, '#2a2a2a', 101) : terrazzoTex()),
   ceramic: () => rowTiles({ color: '#f2f1ed', grout: '#cdc9c0', tw: 12, th: 4, rows: 8, reps: 4, shift: 6, vary: 0.015, seed: 53 }),
   ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
   beton: () => rowTiles({ color: '#a9a7a2', grout: '#8f8c86', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.05, mottle: true, seed: 67 }),
@@ -230,6 +237,8 @@ const FLOOR_OPTS = {
     product: { name: 'Luxe Frost matte porcelain 12×24', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/luxe-frost-matte-porcelain-tile-101486413.html' } },
   beton: { label: 'Gray concrete-look porcelain 12×24, 1/3 offset', cost: '$3.63/sq ft',
     product: { name: 'MSI Beton Gris matte porcelain 12×24', store: 'Home Depot', url: 'https://www.homedepot.com/p/311157299' } },
+  grafito: { label: 'Terrazzo Grafito Black 24×24, matte porcelain', cost: 'price not listed online',
+    product: { name: 'The Tile Life Terrazzo Grafito Black 24×24 matte porcelain (15.5 sq ft per carton)', store: "Lowe's", url: 'https://www.lowes.com/pd/The-Tile-Life-Terrazzo-Grafito-Black-24-in-x-24-in-Matte-Porcelain-Floor-and-Wall-Tile-15-5-sq-ft-Carton/5016083143' } },
   laurel: { label: 'Laurel Beige wood-look porcelain 6×24', cost: 'price not checked',
     product: { name: 'Mill Pointe Laurel Beige wood-look porcelain 6×24, SKU 100907385 (11 pcs, 10.76 sq ft per carton)', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/search?q=100907385' } },
   ash: { label: 'Gray wood-look porcelain plank 6×36', cost: '$2.39/sq ft',
@@ -253,7 +262,7 @@ const WALL_OPTS = {
 };
 // material prices per sq ft for the cost estimate (null = no current price). Walden Stone White is sample-only;
 // estimated at the Walden Grey price. 3×12 pieces are 0.25 sq ft; the 4×12 picket is 0.33 sq ft.
-const PSF_FLOOR = { laurel: null, walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
+const PSF_FLOOR = { grafito: null, laurel: null, walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
 const PSF_WALL = { cobalt: 11.96, thyme: 11.96, marine: null, white: 2.97, white4: 3.28, sterling: 8.89, sage: 5.56 };
 const BASE_PIECE = 2.19; // cove base, 6" piece
 const VANITY_PRICE = { 25: 489, 31: 479 }; // IKEA ÄNGSJÖN / ORRSJÖN with sink
@@ -781,6 +790,7 @@ function App() {
                 <option value="ceramic">White ceramic 4×12 · $$</option>
                 <option value="ceramic12">White matte 12×24 · $</option>
                 <option value="beton">Gray concrete-look 12×24 · $</option>
+                <option value="grafito">Terrazzo Grafito black 24×24 · ?</option>
                 <option value="laurel">Laurel Beige wood-look 6×24 · ?</option>
                 <option value="ash">Gray wood-look plank 6×36 · $</option>
               </select>
@@ -874,5 +884,6 @@ function App() {
 WALDEN_IMG.src = waldenUrl;
 TERRAZZO_IMG.src = terrazzoUrl;
 SACRA_IMGS[0].src = sacra1Url; SACRA_IMGS[1].src = sacra2Url;
-Promise.all([WALDEN_IMG, TERRAZZO_IMG, ...SACRA_IMGS].map((im) => im.decode().catch(() => {})))
+[grafito1Url, grafito2Url, grafito3Url, grafito4Url].forEach((u, i) => { GRAFITO_IMGS[i].src = u; });
+Promise.all([WALDEN_IMG, TERRAZZO_IMG, ...SACRA_IMGS, ...GRAFITO_IMGS].map((im) => im.decode().catch(() => {})))
   .finally(() => createRoot(document.getElementById('root')).render(<App />));
