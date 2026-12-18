@@ -25,12 +25,12 @@ const BATHS = {
 // so unit 1 takes the 25" vanity (agreed with Pete 10/6).
   owner: { label: 'Unit 2 (owner)', short: 'Unit 2 owner bath', dims: `5'-6" × 8'-6"`, W: 66, L: 102, door: [0, 30], toilet: 53, mirror: false, sink: null, vanZ0: 5, vanW: 31, mir: [30, 36] },
   u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 49, mirror: false, sink: null, vanZ0: 6, vanW: 25, mir: [30, 36] },
-  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: null, vanZ0: 6, vanW: 31, mir: [30, 36] },
+  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: null, vanZ0: 6, vanW: 31, outside: 'laurel', mir: [30, 36] },
 };
-let W = 66, L = 102, TOILET_Z = 53, DOOR = [0, 30], MIRROR = false, SINK = null;
+let W = 66, L = 102, TOILET_Z = 53, DOOR = [0, 30], MIRROR = false, SINK = null, OUTSIDE = null;
 let MIR_W = 30, MIR_H = 36; // mirror, inches
 function applyBath(k) {
-  const b = BATHS[k]; VAN.z0 = b.vanZ0; W = b.W; L = b.L; TOILET_Z = b.toilet; DOOR = b.door; MIRROR = b.mirror; SINK = b.sink; [MIR_W, MIR_H] = b.mir;
+  const b = BATHS[k]; VAN.z0 = b.vanZ0; OUTSIDE = b.outside || null; W = b.W; L = b.L; TOILET_Z = b.toilet; DOOR = b.door; MIRROR = b.mirror; SINK = b.sink; [MIR_W, MIR_H] = b.mir;
 }
 const BS_H = 20; // full-height backsplash option (in)
 
@@ -325,6 +325,9 @@ function Room({ tex, opt }) {
   const e = 0.25; // tile proud of the wall
   const tileH = H - TUBH;
   const floorMap = useMemo(() => sized(tex[s.floor], W, L), [s.floor]);
+  // basement: the apartment floor (TF 4) continues past the bath door
+  const OUT_D = 72, OUT_X = 30;
+  const outMap = useMemo(() => (OUTSIDE ? sized(tex[OUTSIDE], W + 2 * OUT_X, OUT_D) : null), []);
   const backMap = useMemo(() => sized(wallTex, W, tileH), [wallKey]);
   const endMap = useMemo(() => sized(wallTex, TUBD, tileH), [wallKey]);
   const bsMap = useMemo(() => sized(bsTex, vlen, bsH), [bsKey, vlen, bsH]);
@@ -334,6 +337,7 @@ function Room({ tex, opt }) {
       {/* floor + ceiling */}
       <Panel w={W} h={L} pos={[W / 2, 0, L / 2]} rot={ROT.floor} map={floorMap} rough={0.85} />
       <Panel w={W} h={L} pos={[W / 2, H, L / 2]} rot={ROT.ceil} color="#fafaf8" receive={false} />
+      {OUTSIDE && <Panel w={W + 2 * OUT_X} h={OUT_D} pos={[W / 2, -0.05, -OUT_D / 2]} rot={ROT.floor} map={outMap} rough={0.8} />}
       {/* painted walls (normals point into the room) */}
       <Panel w={L} h={H} pos={[0, H / 2, L / 2]} rot={ROT.left} color={paint} />
       <Panel w={L} h={H} pos={[W, H / 2, L / 2]} rot={ROT.right} color={paint} />
@@ -775,6 +779,7 @@ function App() {
             <li>Floor: {FLOOR_OPTS[floor].label}</li>
             <li>Tub walls: {WALL_OPTS[wall].label}, {orient} {bondTxt}</li>
             <li>Backsplash: {bsTxt}</li>
+            {OUTSIDE && <li>Apartment floor outside the bath: {FLOOR_OPTS[OUTSIDE].label}</li>}
             <li>Wall paint: {PAINT_OPTS[paint].label}</li>
             {base === 'cove' && <li>Wall base: white glossy ceramic cove base, 4×6</li>}
             <li>Cost: {est.items.map(([k, v, note]) => `${k} ${v == null ? 'not priced' : '≈ ' + usd(v)}${note ? ' (' + note + ')' : ''}`).join('; ')}</li>
