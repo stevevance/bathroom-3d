@@ -17,9 +17,10 @@ const VAN = { z0: 5, depth: 21.75, top: 34, h: 27.625 };
 // Unit 1 and basement: measured off the floor plans (confirm on site). door = [x0, x1] on the z=0 wall.
 const BATHS = {
 // All three get the same IKEA vanity. vanZ0 = vanity's distance from the door wall.
-// Unit 1: the plan's toilet (38") only cleared a small sink; with the 25" vanity it moves to 45" (16" each side).
+// Vanities 6" off the perpendicular wall (SV to MC, 9/29/2026). Unit 1 toilet stays where drawn (~49", rear outlet),
+// so unit 1 takes the 25" vanity (agreed with Pete 10/6).
   owner: { label: 'Unit 2 (owner)', short: 'Unit 2 owner bath', dims: `5'-6" × 8'-6"`, W: 66, L: 102, door: [0, 30], toilet: 53, mirror: false, sink: null, vanZ0: 5, vanW: 31, mir: [30, 36] },
-  u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 45, mirror: false, sink: null, vanZ0: 4, vanW: 25, mir: [30, 36] },
+  u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 49, mirror: false, sink: null, vanZ0: 6, vanW: 25, mir: [30, 36] },
   bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: null, vanZ0: 6, vanW: 31, mir: [30, 36] },
 };
 let W = 66, L = 102, TOILET_Z = 53, DOOR = [0, 30], MIRROR = false, SINK = null;
@@ -828,7 +829,7 @@ function App() {
                 <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
               ))}
             </ul>
-            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`}{bath === 'u1' ? ' Unit 1: only the 25" vanity fits; the toilet is moved from about 38" (plan) to 45" from the door wall so it clears the vanity and the tub by 16".' : ''}{bath !== 'owner' ? ' Room size and fixture positions measured off the floor plan; confirm on site.' : ''} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
+            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`}{bath === 'u1' ? ' Unit 1: the toilet stays where drawn (about 49" from the door wall), so only the 25" vanity clears it by 15".' : ''}{bath !== 'owner' ? ' Room size and fixture positions measured off the floor plan; confirm on site.' : ''} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
           </details>
         </aside>
 
