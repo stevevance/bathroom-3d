@@ -10,10 +10,21 @@ import sacra2Url from './sacra2.jpg';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ---------- room (inches). x: width (left wall x=0, right wall x=W). z: length (door wall z=0, tub wall z=L). y: up.
-const W = 66, L = 102, H = 96, TUBD = 32, TUBH = 18;
+// Fixtures (vanity/sink, toilet, shower valve) are always drawn on the x=W wall. The basement bath is the mirror
+// image of that arrangement, so its whole room is drawn mirrored (MIRROR) to match the floor plan.
+const H = 96, TUBD = 32, TUBH = 18;
 const VAN = { z0: 5, depth: 21.75, top: 34, h: 27.625 };
-const TOILET_Z = 53; // 17" to the tub (z 70) and 17" to the 31" vanity edge (z 36)
-const MIR_W = 30, MIR_H = 36; // mirror, inches
+// Unit 1 and basement: measured off the floor plans (confirm on site). door = [x0, x1] on the z=0 wall.
+const BATHS = {
+  owner: { label: 'Unit 2 (owner)', short: 'Unit 2 owner bath', dims: `5'-6" × 8'-6"`, W: 66, L: 102, door: [0, 30], toilet: 53, mirror: false, sink: null, mir: [30, 36] },
+  u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 38, mirror: false, sink: { z0: 4, len: 19, depth: 12 }, mir: [18, 26] },
+  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: { z0: 6, len: 20, depth: 12 }, mir: [18, 26] },
+};
+let W = 66, L = 102, TOILET_Z = 53, DOOR = [0, 30], MIRROR = false, SINK = null;
+let MIR_W = 30, MIR_H = 36; // mirror, inches
+function applyBath(k) {
+  const b = BATHS[k]; W = b.W; L = b.L; TOILET_Z = b.toilet; DOOR = b.door; MIRROR = b.mirror; SINK = b.sink; [MIR_W, MIR_H] = b.mir;
+}
 const BS_H = 20; // full-height backsplash option (in)
 
 // ---------- procedural tile textures (one repeat module per canvas)
@@ -34,7 +45,7 @@ function makeTex(draw, wIn, hIn) {
   return t;
 }
 // tiles laid in rows; each row offset by `shift` inches. vertical=true swaps axes.
-function rowTiles({ color, grout, tw, th, rows, shift, vary = 0.04, gloss = false, seed = 7, vertical = false, mottle = false, reps = 1 }) {
+function rowTiles({ color, grout, tw, th, rows, shift, vary = 0.04, gloss = false, seed = 7, vertical = false, mottle = false, grain = false, reps = 1 }) {
   const len = tw * reps; // module length along the tile's long axis
   const modW = vertical ? th * rows : len, modH = vertical ? len : th * rows;
   return makeTex((g, w, h) => {
@@ -56,6 +67,20 @@ function rowTiles({ color, grout, tw, th, rows, shift, vary = 0.04, gloss = fals
             const gr = g.createLinearGradient(rx, ry, rx + m * 0.9, ry + m * 0.9);
             gr.addColorStop(0, 'rgba(255,255,255,0.20)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
             g.fillStyle = gr; g.fillRect(rx + gl / 2, ry + gl / 2, rw - gl, rh - gl);
+          }
+          if (grain) {
+            // streaks along the plank's length
+            for (let k = 0; k < 46; k++) {
+              const t = r(), a = 0.03 + r() * 0.09, wd = Math.max(1, r() * r() * 5);
+              g.fillStyle = r() < 0.6 ? `rgba(60,45,35,${a})` : `rgba(255,250,240,${a * 0.8})`;
+              if (!vertical) g.fillRect(rx + gl / 2, ry + gl / 2 + t * (rh - gl), rw - gl, wd);
+              else g.fillRect(rx + gl / 2 + t * (rw - gl), ry + gl / 2, wd, rh - gl);
+            }
+            for (let k = 0; k < 3; k++) { // a few knots
+              const along = r(), across = r(), rad = 3 + r() * 6;
+              const cx = !vertical ? rx + along * rw : rx + across * rw, cy = !vertical ? ry + across * rh : ry + along * rh;
+              g.fillStyle = 'rgba(70,52,40,0.10)'; g.beginPath(); g.ellipse(cx, cy, !vertical ? rad * 2.2 : rad, !vertical ? rad : rad * 2.2, 0, 0, Math.PI * 2); g.fill();
+            }
           }
           if (mottle) {
             for (let k = 0; k < 6; k++) {
@@ -105,6 +130,9 @@ const FAM = {
   // Pure Thyme (Floor & Decor): muted sage green glass, sampled from the product and room photos (#5b7b56)
   thyme: { color: '#5b7b56', grout: '#e7ebe4', tw: 12, th: 3, vary: 0.05, rough: 0.06, label: 'Pure Thyme glass 3×12', seed: 37 },
   white4: { color: '#f7f7f5', grout: '#d6d4ce', tw: 12, th: 4, vary: 0.01, rough: 0.15, label: 'white 4×12 subway', seed: 29 },
+  // plainer picks for the unit 1 and basement baths (colors approximate, from product photos)
+  sterling: { color: '#c3c6c6', grout: '#e3e4e2', tw: 12, th: 3, vary: 0.035, rough: 0.12, label: 'light gray 3×12 subway', seed: 43 },
+  sage: { color: '#a3b39b', grout: '#e8ebe4', tw: 12, th: 3, vary: 0.04, rough: 0.12, label: 'sage 3×12 subway', seed: 47 },
 };
 // Walden Stone White 12x24, built from a photo of the actual tile face.
 // Each tile is the photo flipped/rotated at random so neighbors don't repeat; 1/3 offset; 1/8" grout.
@@ -164,6 +192,9 @@ const FLOORS = {
   sacra: () => (SACRA_IMGS[0].naturalWidth ? terrazzoPhotoTex(SACRA_IMGS, '#d9d4cb', 97) : terrazzoTex()),
   ceramic: () => rowTiles({ color: '#f2f1ed', grout: '#cdc9c0', tw: 12, th: 4, rows: 8, reps: 4, shift: 6, vary: 0.015, seed: 53 }),
   ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
+  beton: () => rowTiles({ color: '#a9a7a2', grout: '#8f8c86', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.05, mottle: true, seed: 67 }),
+  // planks run the length of the room
+  ash: () => rowTiles({ color: '#9b8e7f', grout: '#7b7167', tw: 36, th: 6, rows: 6, reps: 2, shift: 12, vary: 0.03, grain: true, vertical: true, seed: 73 }),
 };
 const BASE_H = 4.3; // Bright White Ice cove base: 6" long x ~4.3" tall
 let baseTexCache = null;
@@ -193,6 +224,10 @@ const FLOOR_OPTS = {
     product: { name: 'Adessi White Picket matte ceramic 4×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/white-picket-matte-ceramic-tile-100465152.html' } },
   ceramic12: { label: 'White matte 12×24, 1/3 offset', cost: '$2.99/sq ft',
     product: { name: 'Luxe Frost matte porcelain 12×24', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/luxe-frost-matte-porcelain-tile-101486413.html' } },
+  beton: { label: 'Gray concrete-look porcelain 12×24, 1/3 offset', cost: '$3.63/sq ft',
+    product: { name: 'MSI Beton Gris matte porcelain 12×24', store: 'Home Depot', url: 'https://www.homedepot.com/p/311157299' } },
+  ash: { label: 'Gray wood-look porcelain plank 6×36', cost: '$2.39/sq ft',
+    product: { name: 'Mill Pointe Carolina Ash wood plank matte porcelain 6×36', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/carolina-ash-wood-plank-matte-porcelain-tile-100434455.html' } },
 };
 const WALL_OPTS = {
   cobalt: { label: 'Pure Cobalt glass 3×12', cost: '≈ $925',
@@ -205,6 +240,10 @@ const WALL_OPTS = {
     product: { name: 'Daltile Restore Bright White 3×12', store: 'Home Depot', url: 'https://www.homedepot.com/s/daltile%20restore%20bright%20white%203x12' } },
   white4: { label: 'White subway 4×12', cost: '≈ $3.28/sq ft',
     product: { name: 'MSI White Glossy ceramic subway 4×12', store: 'Home Depot', url: 'https://www.homedepot.com/p/MSI-White-4-in-x-12-in-Glossy-Ceramic-Subway-Wall-Tile-4-84-sq-ft-Case-NWHIGLO4X12-N/316319159' } },
+  sterling: { label: 'Light gray glossy ceramic 3×12', cost: '≈ $735 (15 cases at $48.90)',
+    product: { name: 'MSI Lakeview Sterling glossy ceramic 3×12', store: 'Home Depot', url: 'https://homedepot.com/p/MSI-Lakeview-Sterling-3-in-x-12-in-Glossy-Ceramic-Wall-Tile-5-5-sq-ft-Case-NLAKSTE3X12/315446308' } },
+  sage: { label: 'La Belle Sage glossy ceramic 3×12', cost: '≈ $430 (310 pieces at $1.39)',
+    product: { name: 'Canvas La Belle Sage ceramic 3×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/la-belle-sage-ceramic-polished-tile-101068773.html' } },
 };
 const BASE_PRODUCT = { name: 'Bright White Ice ceramic cove base 4×6', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/bright-white-ice-ceramic-cove-base-100193747.html' };
 const VANITY_FINISHES = { brown: 'brown oak effect', oak: 'oak effect' };
@@ -248,7 +287,8 @@ const ROT = { floor: [-Math.PI / 2, 0, 0], ceil: [Math.PI / 2, 0, 0], left: [0, 
 
 function Room({ tex, opt }) {
   const s = { floor: opt.floor, wall: opt.wall };
-  const vlen = opt.vanW;
+  const vlen = SINK ? SINK.len : opt.vanW;
+  const z0 = SINK ? SINK.z0 : VAN.z0;
   const wallTex = tileTex(s.wall, opt.orient === 'vertical', opt.bond);
   const wallKey = s.wall + opt.orient + opt.bond;
   // backsplash: always horizontal, 2 or 3 tiles tall, same bond as the tub walls
@@ -277,9 +317,10 @@ function Room({ tex, opt }) {
       <Panel w={L} h={H} pos={[0, H / 2, L / 2]} rot={ROT.left} color={paint} />
       <Panel w={L} h={H} pos={[W, H / 2, L / 2]} rot={ROT.right} color={paint} />
       <Panel w={W} h={H} pos={[W / 2, H / 2, L]} rot={ROT.back} color={paint} />
-      {/* door wall z=0 with a 30x80 opening at x 0..30 */}
-      <Panel w={W - 30} h={H} pos={[30 + (W - 30) / 2, H / 2, 0]} rot={ROT.front} color={paint} />
-      <Panel w={30} h={H - 80} pos={[15, 80 + (H - 80) / 2, 0]} rot={ROT.front} color={paint} />
+      {/* door wall z=0 with a 30x80 opening at x DOOR[0]..DOOR[1] */}
+      {DOOR[0] > 0 && <Panel w={DOOR[0]} h={H} pos={[DOOR[0] / 2, H / 2, 0]} rot={ROT.front} color={paint} />}
+      <Panel w={W - DOOR[1]} h={H} pos={[DOOR[1] + (W - DOOR[1]) / 2, H / 2, 0]} rot={ROT.front} color={paint} />
+      <Panel w={DOOR[1] - DOOR[0]} h={H - 80} pos={[(DOOR[0] + DOOR[1]) / 2, 80 + (H - 80) / 2, 0]} rot={ROT.front} color={paint} />
       {/* tile: tub back wall + both ends */}
       <Panel key={'b' + wallKey} w={W} h={tileH} pos={[W / 2, TUBH + tileH / 2, L - e]} rot={ROT.back} map={backMap} rough={wallRough} />
       <Panel key={'l' + wallKey} w={TUBD} h={tileH} pos={[e, TUBH + tileH / 2, L - TUBD / 2]} rot={ROT.left} map={endMap} rough={wallRough} />
@@ -292,13 +333,13 @@ function Room({ tex, opt }) {
       ))}
       {/* backsplash on right wall above vanity */}
       {bsCeramic ? (
-        <RoundedBox key={'cer' + vlen + bsH} args={[0.5, bsH, vlen]} radius={0.2} smoothness={4} position={[W - 0.25, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} castShadow receiveShadow>{white}</RoundedBox>
-      ) : <Panel key={bsKey + vlen + bsH} w={vlen} h={bsH} pos={[W - e, VAN.top + bsH / 2, VAN.z0 + vlen / 2]} rot={ROT.right} map={bsMap} rough={bsRough} />}
+        <RoundedBox key={'cer' + vlen + bsH} args={[0.5, bsH, vlen]} radius={0.2} smoothness={4} position={[W - 0.25, VAN.top + bsH / 2, z0 + vlen / 2]} castShadow receiveShadow>{white}</RoundedBox>
+      ) : <Panel key={bsKey + vlen + bsH} w={vlen} h={bsH} pos={[W - e, VAN.top + bsH / 2, z0 + vlen / 2]} rot={ROT.right} map={bsMap} rough={bsRough} />}
       {opt.base === 'cove' && <CoveBase />}
       <Tub />
       <Toilet />
-      <Vanity tex={tex} len={vlen} finish={opt.vanFinish} />
-      <Mirror len={vlen} bottom={Math.max(VAN.top + bsH + 1, Math.min(VAN.top + bsH + 4, H - 4 - MIR_H))} />
+      {SINK ? <WallSink /> : <Vanity tex={tex} len={vlen} finish={opt.vanFinish} />}
+      <Mirror z0={z0} len={vlen} bottom={Math.max(VAN.top + bsH + 1, Math.min(VAN.top + bsH + 4, H - 4 - MIR_H))} />
       <ShowerTrim />
     </group>
   );
@@ -310,10 +351,10 @@ const chrome = <meshStandardMaterial color="#dfe3e6" metalness={0.95} roughness=
 function Door() {
   return (
     <group>
-      <mesh position={[1.2, 40, 15]} castShadow>
+      <mesh position={[DOOR[0] + 1.2, 40, 15]} castShadow>
         <boxGeometry args={[1.4, 80, 30]} /><meshStandardMaterial color="#f7f6f2" roughness={0.5} />
       </mesh>
-      <mesh position={[2.3, 36, 28]}><sphereGeometry args={[1.1, 16, 16]} />{chrome}</mesh>
+      <mesh position={[DOOR[0] + 2.3, 36, 28]}><sphereGeometry args={[1.1, 16, 16]} />{chrome}</mesh>
     </group>
   );
 }
@@ -328,11 +369,13 @@ function CoveBase() {
     return [
       { body: [d / 2, h / 2, tubFront / 2], size: [d, h, tubFront], face: [f, h / 2, tubFront / 2], rot: ROT.left, len: tubFront, map: mk(tubFront), show: (c) => c.x > 0.5 },
       { body: [W - d / 2, h / 2, tubFront / 2], size: [d, h, tubFront], face: [W - f, h / 2, tubFront / 2], rot: ROT.right, len: tubFront, map: mk(tubFront), show: (c) => c.x < W - 0.5 },
-      { body: [30 + (W - 30) / 2, h / 2, d / 2], size: [W - 30, h, d], face: [30 + (W - 30) / 2, h / 2, f], rot: ROT.front, len: W - 30, map: mk(W - 30), show: (c) => c.z > 0.5 },
+      ...[[0, DOOR[0]], [DOOR[1], W]].filter(([a, b]) => b - a > 1).map(([a, b]) => (
+        { body: [(a + b) / 2, h / 2, d / 2], size: [b - a, h, d], face: [(a + b) / 2, h / 2, f], rot: ROT.front, len: b - a, map: mk(b - a), show: (c) => c.z > 0.5 })),
     ];
   }, []);
   useFrame(({ camera }) => {
-    runs.forEach((rn, i) => { const g = refs.current[i]; if (g) g.visible = rn.show(camera.position); });
+    const p = camera.position, c = { x: MIRROR ? W - p.x : p.x, z: p.z };
+    runs.forEach((rn, i) => { const g = refs.current[i]; if (g) g.visible = rn.show(c); });
   });
   return (
     <group>
@@ -418,8 +461,32 @@ function Vanity({ tex, len, finish }) {
     </group>
   );
 }
-function Mirror({ len, bottom }) {
-  const zc = VAN.z0 + len / 2;
+// small wall-hung sink (unit 1 and basement), rectangular basin, exposed chrome trap
+function WallSink() {
+  const { z0, len, depth } = SINK; const top = VAN.top, zc = z0 + len / 2, T = 5;
+  const bD = depth - 4.5, bL = len - 4;
+  const bx = W - depth + 2 + bD / 2;
+  const basin = useMemo(() => roundRectGeo(bD, bL, 1.8), []);
+  return (
+    <group>
+      <RoundedBox args={[depth, T, len]} radius={0.7} smoothness={4} position={[W - depth / 2, top - T / 2, zc]} castShadow receiveShadow>{white}</RoundedBox>
+      <mesh geometry={basin} position={[bx, top + 0.02, zc]} rotation={ROT.floor} receiveShadow><meshStandardMaterial color="#e6eaee" roughness={0.22} /></mesh>
+      <mesh position={[bx, top + 0.05, zc]} rotation={ROT.floor}><circleGeometry args={[0.7, 20]} />{chrome}</mesh>
+      {/* faucet */}
+      <mesh position={[W - 1.8, top + 3, zc]} castShadow><cylinderGeometry args={[0.55, 0.7, 6, 16]} />{chrome}</mesh>
+      <mesh position={[W - 3.4, top + 5.6, zc]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.38, 0.38, 3.6, 16]} />{chrome}</mesh>
+      {/* tailpiece, P-trap and supply lines */}
+      <mesh position={[bx, top - T - 3, zc]}><cylinderGeometry args={[0.7, 0.7, 6, 16]} />{chrome}</mesh>
+      <mesh position={[bx, top - T - 6.5, zc]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[1.6, 0.7, 12, 24, Math.PI]} />{chrome}</mesh>
+      <mesh position={[(bx + 1.6 + W) / 2, top - T - 6.5, zc]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.7, 0.7, W - bx - 1.6, 16]} />{chrome}</mesh>
+      {[-1, 1].map((sgn) => (
+        <mesh key={sgn} position={[W - 1.2, top - T - 10, zc + sgn * 4]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.6, 0.6, 2.4, 12]} />{chrome}</mesh>
+      ))}
+    </group>
+  );
+}
+function Mirror({ z0, len, bottom }) {
+  const zc = z0 + len / 2;
   return (
     <group position={[W - 0.6, bottom + MIR_H / 2, zc]} rotation={ROT.right}>
       <RoundedBox args={[MIR_W, MIR_H, 0.8]} radius={0.4} castShadow><meshStandardMaterial color="#b5b9be" metalness={0.8} roughness={0.25} /></RoundedBox>
@@ -444,18 +511,23 @@ function ShowerTrim() {
 }
 
 // ---------- camera presets
-const CENTER = new THREE.Vector3(W / 2, 40, L / 2);
-const VIEWS = {
-  overview: { label: 'Overview', pos: [-90, 190, -70], target: [W / 2, 30, L / 2 + 6] },
-  doorway: { label: 'From the doorway', pos: [16, 62, -8], target: [40, 40, 80] },
-  tub: { label: 'Tub wall', pos: [W / 2, 54, 14], target: [W / 2, 52, L] },
-  floor: { label: 'Floor', pos: [W / 2 - 6, 64, 8], target: [W / 2, 0, 46] },
-  vanity: { label: 'Vanity', pos: [6, 56, 42], target: [W, 42, 18] },
-};
+// room coordinates; mirrored rooms flip x so each view still frames the same thing
+function views() {
+  const zc = SINK ? SINK.z0 + SINK.len / 2 : 18, dc = (DOOR[0] + DOOR[1]) / 2;
+  const v = {
+    overview: { label: 'Overview', pos: [-90, 190, -70], target: [W / 2, 30, L / 2 + 6] },
+    doorway: { label: 'From the doorway', pos: [dc + 1, 62, -8], target: [40, 40, L - 22] },
+    tub: { label: 'Tub wall', pos: [W / 2, 54, 14], target: [W / 2, 52, L] },
+    floor: { label: 'Floor', pos: [W / 2 - 6, 64, 8], target: [W / 2, 0, (L - TUBD) * 0.66] },
+    vanity: { label: SINK ? 'Sink' : 'Vanity', pos: [6, 56, zc + 24], target: [W, 42, zc] },
+  };
+  if (MIRROR) for (const k in v) { v[k].pos = [W - v[k].pos[0], v[k].pos[1], v[k].pos[2]]; v[k].target = [W - v[k].target[0], v[k].target[1], v[k].target[2]]; }
+  return v;
+}
 function CameraRig({ view, nonce, controls }) {
   const { camera } = useThree();
   const goal = useRef(null);
-  useEffect(() => { const v = VIEWS[view]; goal.current = { p: new THREE.Vector3(...v.pos), t: new THREE.Vector3(...v.target) }; }, [view, nonce]);
+  useEffect(() => { const v = views()[view]; goal.current = { p: new THREE.Vector3(...v.pos), t: new THREE.Vector3(...v.target) }; }, [view, nonce]);
   useFrame(() => {
     const c = controls.current; if (!goal.current || !c) return;
     camera.position.lerp(goal.current.p, 0.08); c.target.lerp(goal.current.t, 0.08); c.update();
@@ -491,8 +563,8 @@ function Scene({ view, nonce, opt, capRef }) {
       <directionalLight position={[-60, 220, -80]} intensity={1.6} castShadow shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-120} shadow-camera-right={120} shadow-camera-top={120} shadow-camera-bottom={-120} shadow-camera-far={600} shadow-bias={-0.0004} />
       <pointLight position={[W / 2, H - 6, L / 2 - 10]} intensity={2500} distance={260} decay={2} />
-      <Room tex={tex} opt={opt} />
-      <OrbitControls ref={controls} target={CENTER} enableDamping dampingFactor={0.08} minDistance={20} maxDistance={420} />
+      <group scale={[MIRROR ? -1 : 1, 1, 1]} position={[MIRROR ? W : 0, 0, 0]}><Room tex={tex} opt={opt} /></group>
+      <OrbitControls ref={controls} target={[W / 2, 40, L / 2]} enableDamping dampingFactor={0.08} minDistance={20} maxDistance={420} />
       <CameraRig view={view} nonce={nonce} controls={controls} />
       <Capture capRef={capRef} />
     </>
@@ -500,15 +572,24 @@ function Scene({ view, nonce, opt, capRef }) {
 }
 
 // ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
-const DEFAULTS = { floor: 'sacra', wall: 'thyme', orient: 'horizontal', bond: 'third', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
+const DEFAULTS = { bath: 'owner', floor: 'sacra', wall: 'thyme', orient: 'horizontal', bond: 'third', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
+// unit 1 and basement start from plainer, not-all-white finishes
+const TENANT_DEFAULTS = { floor: 'beton', wall: 'sterling', orient: 'horizontal', bond: 'running', bs: 'set', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
+const defaultsFor = (bath) => ({ ...(bath === 'owner' ? DEFAULTS : TENANT_DEFAULTS), bath });
+// owner links have no prefix; unit 1 and basement links start with u1- or bsmt-
 function encodeCombo(c) {
+  return (c.bath !== 'owner' ? c.bath + '-' : '') + encodeFinishes(c);
+}
+function encodeFinishes(c) {
   const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : c.bond === 'third' ? 'third' : 'run');
   const bsCode = c.bs === 'set' ? 'tub' + c.rows : c.bs === 'subway' ? 'subway' + c.rows : c.bs === 'ceramic' ? 'ceramic' + c.ceramicH : 'floor';
   return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW + (c.vanFinish === 'oak' ? 'oak' : '')].concat(c.base === 'none' ? ['nobase'] : [], c.paint !== 'whitedove' ? [c.paint] : []).join('-');
 }
 function decodeCombo(hash) {
-  const c = { ...DEFAULTS };
-  const parts = String(hash || '').replace(/^#/, '').toLowerCase().split('-');
+  let parts = String(hash || '').replace(/^#/, '').toLowerCase().split('-');
+  let bath = 'owner';
+  if (BATHS[parts[0]] && parts[0] !== 'owner') { bath = parts[0]; parts = parts.slice(1); }
+  const c = defaultsFor(bath);
   if (parts.length < 5 || parts.length > 7) return c;
   const [f, w, lay, b, v, ...extras] = parts;
   for (const x of extras) { if (x === 'nobase') c.base = 'none'; else if (PAINT_OPTS[x]) c.paint = x; }
@@ -526,6 +607,8 @@ function decodeCombo(hash) {
 
 function App() {
   const init = useMemo(() => { try { return decodeCombo(location.hash); } catch (e) { return { ...DEFAULTS }; } }, []);
+  const [bath, setBath] = useState(init.bath);
+  applyBath(bath); // room size and fixture layout for everything rendered below
   const [floor, setFloor] = useState(init.floor);
   const [wall, setWall] = useState(init.wall);
   const [view, setView] = useState('overview');
@@ -539,15 +622,26 @@ function App() {
   const [bond, setBond] = useState(init.bond);
   const [orient, setOrient] = useState(init.orient);
   const [ceramicH, setCeramicH] = useState(init.ceramicH);
-  const combo = encodeCombo({ floor, wall, orient, bond, bs, rows, ceramicH, vanW, vanFinish, base, paint });
+  const cur = { bath, floor, wall, orient, bond, bs, rows, ceramicH, vanW, vanFinish, base, paint };
+  const combo = encodeCombo(cur);
+  const loadCombo = (c) => {
+    setBath(c.bath); setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW); setVanFinish(c.vanFinish); setBase(c.base); setPaint(c.paint);
+  };
+  // each bath remembers its own choices while you switch between them
+  const saved = useRef({});
+  const switchBath = (nb) => {
+    if (nb === bath) return;
+    saved.current[bath] = cur;
+    loadCombo(saved.current[nb] || defaultsFor(nb));
+    setView('overview'); setNonce((n) => n + 1);
+  };
   // keep the address in step with the choices, and follow links / back-forward
   useEffect(() => {
     try { if (location.hash.replace(/^#/, '') !== combo) history.replaceState(null, '', '#' + combo); } catch (e) {}
   }, [combo]);
   useEffect(() => {
     const onHash = () => {
-      const c = decodeCombo(location.hash);
-      setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW); setVanFinish(c.vanFinish); setBase(c.base); setPaint(c.paint);
+      loadCombo(decodeCombo(location.hash));
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -565,7 +659,9 @@ function App() {
   const bsTxt = bs === 'ceramic' ? `solid white ceramic, ${ceramicH}"`
     : bs === 'floor' ? `floor tile, one 12" course`
     : `${bs === 'subway' ? WALL_OPTS.white.label : WALL_OPTS[wall].label}, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : wall].th}")`;
-  const clear = TOILET_Z - (VAN.z0 + vanW);
+  const clear = TOILET_Z - (SINK ? SINK.z0 + SINK.len : VAN.z0 + vanW);
+  const B = BATHS[bath];
+  const fixtureTxt = SINK ? `${SINK.len}" wall-hung sink` : `${vanW}" vanity`;
   const capRef = useRef(null);
   const [dl, setDl] = useState(null);
   const [saveMsg, setSaveMsg] = useState('');
@@ -594,9 +690,9 @@ function App() {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, out.width, out.height);
     g.drawImage(src, 0, 0);
     g.fillStyle = '#1d1d1b'; g.font = `600 ${Math.round(capH * 0.38)}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle';
-    g.fillText(`Floor 2 bath · ${WALL_OPTS[wall].label} tub walls, ${orient} ${bondTxt}`, capH * 0.4, src.height + capH * 0.36);
+    g.fillText(`${B.short} · ${WALL_OPTS[wall].label} tub walls, ${orient} ${bondTxt}`, capH * 0.4, src.height + capH * 0.36);
     g.fillStyle = '#5f5d58'; g.font = `400 ${Math.round(capH * 0.3)}px Inter, system-ui, sans-serif`;
-    g.fillText(`Floor: ${FLOOR_OPTS[floor].label} · backsplash: ${bsTxt} · ${vanW}" vanity · ${PAINT_OPTS[paint].short} walls`, capH * 0.4, src.height + capH * 0.72);
+    g.fillText(`Floor: ${FLOOR_OPTS[floor].label} · backsplash: ${bsTxt} · ${fixtureTxt} · ${PAINT_OPTS[paint].short} walls`, capH * 0.4, src.height + capH * 0.72);
     const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
     try {
       await dl.save({ filename: `bath-${combo}-${view}.png`, data: blob });
@@ -613,17 +709,19 @@ function App() {
   return (
     <div className="app">
       <header className="bar">
-        <div className="ttl"><h1>Owner bath in 3D</h1><span>5'-6" × 8'-6" · drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom</span></div>
-
+        <div className="ttl"><h1>Bathrooms in 3D</h1><span>{B.label} · {B.dims} · drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom</span></div>
+        <div className="baths mini" role="group" aria-label="Bathroom">
+          {Object.entries(BATHS).map(([k, b]) => <button key={k} className={k === bath ? 'on' : ''} aria-pressed={k === bath} onClick={() => switchBath(k)}>{b.label}</button>)}
+        </div>
       </header>
       <div className="stage">
         <div className="view3d">
-        <Canvas shadows="percentage" gl={{ toneMappingExposure: 0.85 }} dpr={[1, 2]} camera={{ fov: 50, near: 1, far: 2000, position: VIEWS.overview.pos }}>
+        <Canvas key={bath} shadows="percentage" gl={{ toneMappingExposure: 0.85 }} dpr={[1, 2]} camera={{ fov: 50, near: 1, far: 2000, position: views().overview.pos }}>
             <Scene view={view} nonce={nonce} opt={opt} capRef={capRef} />
           </Canvas>
         </div>
         <div className="views" role="group" aria-label="Camera">
-          {Object.entries(VIEWS).map(([k, v]) => (
+          {Object.entries(views()).map(([k, v]) => (
             <button key={k} className={k === view ? 'on' : ''} onClick={() => { setView(k); setNonce((n) => n + 1); }}>{v.label}</button>
           ))}
           {dl && <button className="save" onClick={savePng} aria-label="Save this view as a PNG image">{saveMsg || 'Save PNG'}</button>}
@@ -647,6 +745,8 @@ function App() {
                 <option value="sacra">Sacra Calacatta 24×24</option>
                 <option value="ceramic">White ceramic 4×12</option>
                 <option value="ceramic12">White matte 12×24</option>
+                <option value="beton">Gray concrete-look 12×24</option>
+                <option value="ash">Gray wood-look plank 6×36</option>
               </select>
             </label>
             <label className="opt">
@@ -657,6 +757,8 @@ function App() {
                 <option value="marine">Teal (Color Mind Marine)</option>
                 <option value="white">White subway 3×12</option>
                 <option value="white4">White subway 4×12</option>
+                <option value="sterling">Light gray subway 3×12</option>
+                <option value="sage">Sage subway 3×12</option>
               </select>
             </label>
             <label className="opt">
@@ -693,13 +795,15 @@ function App() {
                 {Object.entries(PAINT_OPTS).map(([k, o]) => <option key={k} value={k}>{o.short}</option>)}
               </select>
             </label>
+            {SINK ? <div className="opt"><span>Sink</span><span className="fixed">{SINK.len}" × {SINK.depth}" wall-hung</span></div> : <>
             <div className="opt"><span>Vanity</span><div className="mini" role="group" aria-label="Vanity width">
               {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
             <div className="opt sub"><span>Finish</span><div className="mini" role="group" aria-label="Vanity finish">
               {[['brown', 'Brown oak'], ['oak', 'Oak']].map(([k, l]) => <button key={k} className={vanFinish === k ? 'on' : ''} aria-pressed={vanFinish === k} onClick={() => setVanFinish(k)}>{l}</button>)}</div></div>
+            </>}
             <div className="opt"><span>Wall base</span><div className="mini" role="group" aria-label="Wall base">
               {[['cove', 'Cove base'], ['none', 'None']].map(([k, l]) => <button key={k} className={base === k ? 'on' : ''} aria-pressed={base === k} onClick={() => setBase(k)}>{l}</button>)}</div></div>
-            <p className={'clear' + (clear < 15 || L - TUBD - TOILET_Z < 15 ? ' warn' : '')}>Toilet clearance: {clear}" to vanity · {L - TUBD - TOILET_Z}" to tub (15" min)</p>
+            <p className={'clear' + (clear < 15 || L - TUBD - TOILET_Z < 15 ? ' warn' : '')}>Toilet clearance: {clear}" to {SINK ? 'sink' : 'vanity'} · {L - TUBD - TOILET_Z}" to tub (15" min)</p>
           </div>
           <div className="permalink">
             <code>#{combo}</code>
@@ -716,12 +820,13 @@ function App() {
                   : bs === 'subway' ? WALL_OPTS.white.product : WALL_OPTS[wall].product],
                 ...(base === 'cove' ? [['Wall base', BASE_PRODUCT]] : []),
                 ['Wall paint', PAINT_OPTS[paint].product],
-                ['Vanity', { ...VANITY_PRODUCT, name: `${VANITY_PRODUCT.name}, ${VANITY_FINISHES[vanFinish]}, ${vanW}"` }],
+                SINK ? ['Sink', { name: `small wall-hung sink, about ${SINK.len}" × ${SINK.depth}" (not chosen yet)`, store: '', url: null }]
+                  : ['Vanity', { ...VANITY_PRODUCT, name: `${VANITY_PRODUCT.name}, ${VANITY_FINISHES[vanFinish]}, ${vanW}"` }],
               ].map(([k, p]) => (
                 <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
               ))}
             </ul>
-            <p>Vanity is {vanW}" wide, 21¾" deep, {VAN.z0}" from the door wall. Mirror 30×36. Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
+            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
           </details>
         </aside>
 

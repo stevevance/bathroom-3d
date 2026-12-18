@@ -12,7 +12,7 @@ An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options.
 
 ## Permalink format
 
-`#floor-tubtile-layout-backsplash-vanity[-nobase][-paint]`
+`#[bath-]floor-tubtile-layout-backsplash-vanity[-nobase][-paint]`
 
 | Part | Values |
 |---|---|
@@ -22,6 +22,7 @@ An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options.
 | backsplash | `tub2`, `tub3`, `subway2`, `subway3`, `floor`, `ceramic4`, `ceramic6` |
 | vanity | `v25`, `v31` (brown oak), `v25oak`, `v31oak` (oak effect) |
 | nobase | optional; add to hide the cove base (shown by default) |
+| bath | optional prefix: `u1-` (Unit 1) or `bsmt-` (basement); no prefix is the Unit 2 owner bath |
 | paint | optional; `alabaster` or `plaster` (Setting Plaster). White Dove is the default |
 - Camera presets and a live readout of toilet clearances
 
