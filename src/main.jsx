@@ -16,14 +16,16 @@ const H = 96, TUBD = 32, TUBH = 18;
 const VAN = { z0: 5, depth: 21.75, top: 34, h: 27.625 };
 // Unit 1 and basement: measured off the floor plans (confirm on site). door = [x0, x1] on the z=0 wall.
 const BATHS = {
-  owner: { label: 'Unit 2 (owner)', short: 'Unit 2 owner bath', dims: `5'-6" × 8'-6"`, W: 66, L: 102, door: [0, 30], toilet: 53, mirror: false, sink: null, mir: [30, 36] },
-  u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 38, mirror: false, sink: { z0: 4, len: 19, depth: 12 }, mir: [18, 26] },
-  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: { z0: 6, len: 20, depth: 12 }, mir: [18, 26] },
+// All three get the same IKEA vanity. vanZ0 = vanity's distance from the door wall.
+// Unit 1: the plan's toilet (38") only cleared a small sink; with the 25" vanity it moves to 45" (16" each side).
+  owner: { label: 'Unit 2 (owner)', short: 'Unit 2 owner bath', dims: `5'-6" × 8'-6"`, W: 66, L: 102, door: [0, 30], toilet: 53, mirror: false, sink: null, vanZ0: 5, vanW: 31, mir: [30, 36] },
+  u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 45, mirror: false, sink: null, vanZ0: 4, vanW: 25, mir: [30, 36] },
+  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: null, vanZ0: 6, vanW: 31, mir: [30, 36] },
 };
 let W = 66, L = 102, TOILET_Z = 53, DOOR = [0, 30], MIRROR = false, SINK = null;
 let MIR_W = 30, MIR_H = 36; // mirror, inches
 function applyBath(k) {
-  const b = BATHS[k]; W = b.W; L = b.L; TOILET_Z = b.toilet; DOOR = b.door; MIRROR = b.mirror; SINK = b.sink; [MIR_W, MIR_H] = b.mir;
+  const b = BATHS[k]; VAN.z0 = b.vanZ0; W = b.W; L = b.L; TOILET_Z = b.toilet; DOOR = b.door; MIRROR = b.mirror; SINK = b.sink; [MIR_W, MIR_H] = b.mir;
 }
 const BS_H = 20; // full-height backsplash option (in)
 
@@ -575,7 +577,7 @@ function Scene({ view, nonce, opt, capRef }) {
 const DEFAULTS = { bath: 'owner', floor: 'sacra', wall: 'thyme', orient: 'horizontal', bond: 'third', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
 // unit 1 and basement start from plainer, not-all-white finishes
 const TENANT_DEFAULTS = { floor: 'beton', wall: 'sterling', orient: 'horizontal', bond: 'running', bs: 'set', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
-const defaultsFor = (bath) => ({ ...(bath === 'owner' ? DEFAULTS : TENANT_DEFAULTS), bath });
+const defaultsFor = (bath) => ({ ...(bath === 'owner' ? DEFAULTS : TENANT_DEFAULTS), vanW: BATHS[bath].vanW, bath });
 // owner links have no prefix; unit 1 and basement links start with u1- or bsmt-
 function encodeCombo(c) {
   return (c.bath !== 'owner' ? c.bath + '-' : '') + encodeFinishes(c);
@@ -826,7 +828,7 @@ function App() {
                 <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
               ))}
             </ul>
-            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
+            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`}{bath === 'u1' ? ' Unit 1: only the 25" vanity fits; the toilet is moved from about 38" (plan) to 45" from the door wall so it clears the vanity and the tub by 16".' : ''}{bath !== 'owner' ? ' Room size and fixture positions measured off the floor plan; confirm on site.' : ''} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
           </details>
         </aside>
 
