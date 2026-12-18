@@ -270,11 +270,11 @@ function roundRectGeo(w, d, rad) {
 const PAINT = '#f3f2ee';
 // wall paint (hex values from the makers' own color pages)
 const PAINT_OPTS = {
-  whitedove: { label: 'Benjamin Moore White Dove OC-17', short: 'White Dove', color: '#efeee5',
+  whitedove: { tier: '$$', label: 'Benjamin Moore White Dove OC-17', short: 'White Dove', color: '#efeee5',
     product: { name: 'White Dove OC-17', store: 'Benjamin Moore', url: 'https://www.benjaminmoore.com/en-us/paint-colors/color/oc-17/white-dove' } },
-  alabaster: { label: 'Sherwin-Williams Alabaster SW 7008', short: 'Alabaster', color: '#edeae0',
+  alabaster: { tier: '$$', label: 'Sherwin-Williams Alabaster SW 7008', short: 'Alabaster', color: '#edeae0',
     product: { name: 'Alabaster SW 7008', store: 'Sherwin-Williams', url: 'https://www.sherwin-williams.com/en-us/color/color-family/white-paint-colors/sw7008-alabaster' } },
-  plaster: { label: 'Farrow & Ball Setting Plaster No. 231', short: 'Setting Plaster', color: '#d9c0ae',
+  plaster: { tier: '$$$', label: 'Farrow & Ball Setting Plaster No. 231', short: 'Setting Plaster', color: '#d9c0ae',
     product: { name: 'Setting Plaster No. 231', store: 'Farrow & Ball', url: 'https://www.farrow-ball.com/us/paint/setting-plaster' } },
 };
 // a plane facing +normal; dollhouse effect comes from FrontSide culling.
@@ -743,25 +743,25 @@ function App() {
             <label className="opt">
               <span>Floor</span>
               <select value={floor} onChange={(ev) => setFloor(ev.target.value)}>
-                <option value="walden">Walden stone 12×24</option>
-                <option value="terrazzo">Terrazzo-look 24×24, beige</option>
-                <option value="sacra">Sacra Calacatta 24×24</option>
-                <option value="ceramic">White ceramic 4×12</option>
-                <option value="ceramic12">White matte 12×24</option>
-                <option value="beton">Gray concrete-look 12×24</option>
-                <option value="ash">Gray wood-look plank 6×36</option>
+                <option value="walden">Walden stone 12×24 · $$</option>
+                <option value="terrazzo">Terrazzo-look 24×24, beige · $$</option>
+                <option value="sacra">Sacra Calacatta 24×24 · $$$</option>
+                <option value="ceramic">White ceramic 4×12 · $$</option>
+                <option value="ceramic12">White matte 12×24 · $</option>
+                <option value="beton">Gray concrete-look 12×24 · $</option>
+                <option value="ash">Gray wood-look plank 6×36 · $</option>
               </select>
             </label>
             <label className="opt">
               <span>Tub tile</span>
               <select value={wall} onChange={(ev) => setWall(ev.target.value)}>
-                <option value="cobalt">Cobalt glass 3×12</option>
-                <option value="thyme">Thyme green glass 3×12</option>
-                <option value="marine">Teal (Color Mind Marine)</option>
-                <option value="white">White subway 3×12</option>
-                <option value="white4">White subway 4×12</option>
-                <option value="sterling">Light gray subway 3×12</option>
-                <option value="sage">Sage subway 3×12</option>
+                <option value="cobalt">Cobalt glass 3×12 · $$$</option>
+                <option value="thyme">Thyme green glass 3×12 · $$$</option>
+                <option value="marine">Teal (Color Mind Marine) · ?</option>
+                <option value="white">White subway 3×12 · $</option>
+                <option value="white4">White subway 4×12 · $</option>
+                <option value="sterling">Light gray subway 3×12 · $$</option>
+                <option value="sage">Sage subway 3×12 · $$</option>
               </select>
             </label>
             <label className="opt">
@@ -795,7 +795,7 @@ function App() {
             <label className="opt">
               <span>Wall paint</span>
               <select value={paint} onChange={(ev) => setPaint(ev.target.value)}>
-                {Object.entries(PAINT_OPTS).map(([k, o]) => <option key={k} value={k}>{o.short}</option>)}
+                {Object.entries(PAINT_OPTS).map(([k, o]) => <option key={k} value={k}>{o.short} · {o.tier}</option>)}
               </select>
             </label>
             {SINK ? <div className="opt"><span>Sink</span><span className="fixed">{SINK.len}" × {SINK.depth}" wall-hung</span></div> : <>
@@ -829,7 +829,7 @@ function App() {
                 <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
               ))}
             </ul>
-            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`}{bath === 'u1' ? ' Unit 1: the toilet stays where drawn (about 49" from the door wall), so only the 25" vanity clears it by 15".' : ''}{bath !== 'owner' ? ' Room size and fixture positions measured off the floor plan; confirm on site.' : ''} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering.</p>
+            <p>{SINK ? `Sink is ${SINK.len}" wide, ${SINK.depth}" deep, ${SINK.z0}" from the door wall; mirror ${MIR_W}×${MIR_H}. Room size and fixture positions were measured off the floor plan; confirm on site. Basement ceiling height not checked.` : `Vanity is ${vanW}" wide, 21¾" deep, ${VAN.z0}" from the door wall. Mirror 30×36.`}{bath === 'u1' ? ' Unit 1: the toilet stays where drawn (about 49" from the door wall), so only the 25" vanity clears it by 15".' : ''}{bath !== 'owner' ? ' Room size and fixture positions measured off the floor plan; confirm on site.' : ''} Tile from the 18" tub rim to an assumed 8' ceiling. Fixture positions approximate, from the plan. Prices as listed by each store; check before ordering. Price marks in the menus: tile $ under $5/sq ft, $$ $5–10, $$$ over $10 (? = no current price); paint $$ ≈ $80–100/gallon, $$$ ≈ $130+.</p>
           </details>
         </aside>
 
