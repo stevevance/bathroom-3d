@@ -172,11 +172,12 @@ function baseTex() {
   return baseTexCache;
 }
 const texCache = {};
-function tileTex(fam, vertical, running) {
-  const k = fam + (vertical ? 'V' : 'H') + (running ? 'R' : 'S');
+// bond: 'running' (1/2 offset), 'third' (1/3 offset), 'stack'
+function tileTex(fam, vertical, bond) {
+  const k = fam + (vertical ? 'V' : 'H') + bond;
   if (!texCache[k]) {
     const f = FAM[fam];
-    texCache[k] = rowTiles({ color: f.color, grout: f.grout, tw: f.tw, th: f.th, rows: 8, reps: 4, shift: running ? f.tw / 2 : 0, gloss: true, vary: f.vary, vertical, seed: f.seed });
+    texCache[k] = rowTiles({ color: f.color, grout: f.grout, tw: f.tw, th: f.th, rows: bond === 'third' ? 9 : 8, reps: 4, shift: bond === 'running' ? f.tw / 2 : bond === 'third' ? f.tw / 3 : 0, gloss: true, vary: f.vary, vertical, seed: f.seed });
   }
   return texCache[k];
 }
@@ -239,15 +240,14 @@ const ROT = { floor: [-Math.PI / 2, 0, 0], ceil: [Math.PI / 2, 0, 0], left: [0, 
 function Room({ tex, opt }) {
   const s = { floor: opt.floor, wall: opt.wall };
   const vlen = opt.vanW;
-  const running = opt.bond === 'running';
-  const wallTex = tileTex(s.wall, opt.orient === 'vertical', running);
+  const wallTex = tileTex(s.wall, opt.orient === 'vertical', opt.bond);
   const wallKey = s.wall + opt.orient + opt.bond;
   // backsplash: always horizontal, 2 or 3 tiles tall, same bond as the tub walls
   // 'set' = match the tub-wall tile; 'floor' = one course (12") of the floor tile, laid horizontally
   const bsFloor = opt.bs === 'floor';
   const bsCeramic = opt.bs === 'ceramic'; // one solid piece matching the sink
   const bsFam = opt.bs === 'subway' ? 'white' : s.wall;
-  const bsTex = bsFloor ? tex[s.floor] : tileTex(bsFam, false, running);
+  const bsTex = bsFloor ? tex[s.floor] : tileTex(bsFam, false, opt.bond);
   const bsKey = bsFloor ? 'floor-' + s.floor : bsFam + opt.bond;
   const bsH = bsCeramic ? opt.ceramicH : bsFloor ? 12 : opt.rows * FAM[bsFam].th;
   const wallRough = FAM[s.wall].rough;
@@ -492,7 +492,7 @@ function Scene({ view, nonce, opt, capRef }) {
 // ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
 const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove' };
 function encodeCombo(c) {
-  const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : 'run');
+  const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : c.bond === 'third' ? 'third' : 'run');
   const bsCode = c.bs === 'set' ? 'tub' + c.rows : c.bs === 'subway' ? 'subway' + c.rows : c.bs === 'ceramic' ? 'ceramic' + c.ceramicH : 'floor';
   return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW + (c.vanFinish === 'oak' ? 'oak' : '')].concat(c.base === 'none' ? ['nobase'] : []).join('-');
 }
@@ -504,8 +504,8 @@ function decodeCombo(hash) {
   if (extra === 'nobase') c.base = 'none';
   if (FLOOR_OPTS[f]) c.floor = f;
   if (WALL_OPTS[w]) c.wall = w;
-  const lm = /^([vh])(run|stack)$/.exec(lay);
-  if (lm) { c.orient = lm[1] === 'v' ? 'vertical' : 'horizontal'; c.bond = lm[2] === 'stack' ? 'stack' : 'running'; }
+  const lm = /^([vh])(run|third|stack)$/.exec(lay);
+  if (lm) { c.orient = lm[1] === 'v' ? 'vertical' : 'horizontal'; c.bond = lm[2] === 'stack' ? 'stack' : lm[2] === 'third' ? 'third' : 'running'; }
   let m;
   if ((m = /^(tub|subway)([23])$/.exec(b))) { c.bs = m[1] === 'tub' ? 'set' : 'subway'; c.rows = +m[2]; }
   else if ((m = /^ceramic([46])$/.exec(b))) { c.bs = 'ceramic'; c.ceramicH = +m[1]; }
@@ -550,7 +550,7 @@ function App() {
     setTimeout(() => setCopied(''), 3000);
   };
   const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall, vanFinish, base };
-  const bondTxt = bond === 'stack' ? 'stacked' : 'running bond';
+  const bondTxt = bond === 'stack' ? 'stacked' : bond === 'third' ? 'running bond, 1/3 offset' : 'running bond, 1/2 offset';
   const bsTxt = bs === 'ceramic' ? `solid white ceramic, ${ceramicH}"`
     : bs === 'floor' ? `floor tile, one 12" course`
     : `${bs === 'subway' ? WALL_OPTS.white.label : WALL_OPTS[wall].label}, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : wall].th}")`;
@@ -650,9 +650,11 @@ function App() {
             <label className="opt">
               <span>Tub layout</span>
               <select value={orient + '-' + bond} onChange={(ev) => { const [o, b] = ev.target.value.split('-'); setOrient(o); setBond(b); }}>
-                <option value="vertical-running">Vertical, running bond</option>
+                <option value="vertical-running">Vertical, 1/2 offset</option>
+                <option value="vertical-third">Vertical, 1/3 offset</option>
                 <option value="vertical-stack">Vertical, stacked</option>
-                <option value="horizontal-running">Horizontal, running bond</option>
+                <option value="horizontal-running">Horizontal, 1/2 offset</option>
+                <option value="horizontal-third">Horizontal, 1/3 offset</option>
                 <option value="horizontal-stack">Horizontal, stacked</option>
               </select>
             </label>

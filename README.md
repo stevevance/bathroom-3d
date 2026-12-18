@@ -18,7 +18,7 @@ An interactive 3D model of a 5'-6" × 8'-6" bathroom for comparing tile options.
 |---|---|
 | floor | `walden`, `terrazzo`, `sacra`, `ceramic`, `ceramic12` |
 | tubtile | `cobalt`, `thyme`, `marine`, `white`, `white4` |
-| layout | `vrun`, `vstack`, `hrun`, `hstack` |
+| layout | `vrun`, `vthird`, `vstack`, `hrun`, `hthird`, `hstack` (`run` = 1/2 offset, `third` = 1/3 offset) |
 | backsplash | `tub2`, `tub3`, `subway2`, `subway3`, `floor`, `ceramic4`, `ceramic6` |
 | vanity | `v25`, `v31` (brown oak), `v25oak`, `v31oak` (oak effect) |
 | nobase | optional; add to hide the cove base (shown by default) |
