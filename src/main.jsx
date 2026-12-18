@@ -248,6 +248,12 @@ const WALL_OPTS = {
   sage: { label: 'La Belle Sage glossy ceramic 3×12', cost: '≈ $430 (310 pieces at $1.39)',
     product: { name: 'Canvas La Belle Sage ceramic 3×12', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/la-belle-sage-ceramic-polished-tile-101068773.html' } },
 };
+// material prices per sq ft for the cost estimate (null = no current price). Walden Stone White is sample-only;
+// estimated at the Walden Grey price. 3×12 pieces are 0.25 sq ft; the 4×12 picket is 0.33 sq ft.
+const PSF_FLOOR = { walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
+const PSF_WALL = { cobalt: 11.96, thyme: 11.96, marine: null, white: 2.97, white4: 3.28, sterling: 8.89, sage: 5.56 };
+const BASE_PIECE = 2.19; // cove base, 6" piece
+const VANITY_PRICE = { 25: 489, 31: 479 }; // IKEA ÄNGSJÖN / ORRSJÖN with sink
 const BASE_PRODUCT = { name: 'Bright White Ice ceramic cove base 4×6', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/ceramic-tile/bright-white-ice-ceramic-cove-base-100193747.html' };
 const VANITY_FINISHES = { brown: 'brown oak effect', oak: 'oak effect' };
 const VANITY_PRODUCT = { name: 'IKEA ÄNGSJÖN / ORRSJÖN vanity', store: 'IKEA', url: 'https://www.ikea.com/us/en/search/?q=angsjon%20orrsjon' };
@@ -608,6 +614,7 @@ function decodeCombo(hash) {
   return c;
 }
 
+const usd = (n) => '$' + Math.round(n).toLocaleString('en-US');
 function App() {
   const init = useMemo(() => { try { return decodeCombo(location.hash); } catch (e) { return { ...DEFAULTS }; } }, []);
   const [bath, setBath] = useState(init.bath);
@@ -664,6 +671,27 @@ function App() {
     : `${bs === 'subway' ? WALL_OPTS.white.label : WALL_OPTS[wall].label}, ${rows} tiles tall (about ${rows * FAM[bs === 'subway' ? 'white' : wall].th}")`;
   const clear = TOILET_Z - (SINK ? SINK.z0 + SINK.len : VAN.z0 + vanW);
   const B = BATHS[bath];
+  const est = (() => {
+    const tileH = H - TUBH, OV = 1.1;
+    const wallSf = (W * tileH + 2 * TUBD * tileH) / 144 * OV;
+    const floorSf = W * (L - TUBD) / 144 * OV;
+    const vlen = SINK ? SINK.len : vanW;
+    const bsFam = bs === 'subway' ? 'white' : wall;
+    const bsH = bs === 'floor' ? 12 : rows * FAM[bsFam].th;
+    const bsSf = vlen * bsH / 144 * OV;
+    const baseLen = 2 * (L - TUBD) + DOOR[0] + (W - DOOR[1]);
+    const pcs = Math.ceil(baseLen / 6 * OV);
+    const pw = PSF_WALL[wall], pf = PSF_FLOOR[floor];
+    const bsP = bs === 'ceramic' ? null : bs === 'floor' ? pf : PSF_WALL[bsFam];
+    const items = [
+      ['tub walls', pw == null ? null : pw * wallSf, `${wallSf.toFixed(0)} sq ft`],
+      ['floor', pf == null ? null : pf * floorSf, `${floorSf.toFixed(0)} sq ft`],
+      ['backsplash', bsP == null ? null : bsP * bsSf, bs === 'ceramic' ? 'custom piece' : `${bsSf.toFixed(1)} sq ft`],
+      ...(base === 'cove' ? [['base', pcs * BASE_PIECE, `${pcs} pieces`]] : []),
+      ...(SINK ? [] : [['vanity', VANITY_PRICE[vanW], `${vanW}"`]]),
+    ];
+    return { items, total: items.reduce((t, [, v]) => t + (v || 0), 0), missing: items.filter(([, v]) => v == null).map(([k]) => k) };
+  })();
   const fixtureTxt = SINK ? `${SINK.len}" wall-hung sink` : `${vanW}" vanity`;
   const capRef = useRef(null);
   const [dl, setDl] = useState(null);
@@ -737,15 +765,16 @@ function App() {
             <li>Backsplash: {bsTxt}</li>
             <li>Wall paint: {PAINT_OPTS[paint].label}</li>
             {base === 'cove' && <li>Wall base: white glossy ceramic cove base, 4×6</li>}
-            <li>Tile cost: tub walls {WALL_OPTS[wall].cost}; floor {FLOOR_OPTS[floor].cost}{base === 'cove' ? '; base ≈ $72 (33 pieces)' : ''}</li>
+            <li>Cost: {est.items.map(([k, v, note]) => `${k} ${v == null ? 'not priced' : '≈ ' + usd(v)}${note ? ' (' + note + ')' : ''}`).join('; ')}</li>
           </ul>
+          <p className="total"><b>Total ≈ {usd(est.total)}</b> <span>materials only, with 10% overage{est.missing.length ? `; leaves out ${est.missing.join(', ')}` : ''}. Excludes setting materials, labor and tax.</span></p>
           <div className="opts">
             <label className="opt">
               <span>Floor</span>
               <select value={floor} onChange={(ev) => setFloor(ev.target.value)}>
                 <option value="walden">Walden stone 12×24 · $$</option>
                 <option value="terrazzo">Terrazzo-look 24×24, beige · $$</option>
-                <option value="sacra">Sacra Calacatta 24×24 · $$$</option>
+                <option value="sacra">Sacra terrazzo 24×24 · $$$</option>
                 <option value="ceramic">White ceramic 4×12 · $$</option>
                 <option value="ceramic12">White matte 12×24 · $</option>
                 <option value="beton">Gray concrete-look 12×24 · $</option>
