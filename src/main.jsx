@@ -197,6 +197,7 @@ const FLOORS = {
   ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
   beton: () => rowTiles({ color: '#a9a7a2', grout: '#8f8c86', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.05, mottle: true, seed: 67 }),
   // planks run the length of the room
+  laurel: () => rowTiles({ color: '#c3a888', grout: '#a8957e', tw: 24, th: 6, rows: 6, reps: 3, shift: 8, vary: 0.035, grain: true, vertical: true, seed: 79 }),
   ash: () => rowTiles({ color: '#9b8e7f', grout: '#7b7167', tw: 36, th: 6, rows: 6, reps: 2, shift: 12, vary: 0.03, grain: true, vertical: true, seed: 73 }),
 };
 const BASE_H = 4.3; // Bright White Ice cove base: 6" long x ~4.3" tall
@@ -229,6 +230,8 @@ const FLOOR_OPTS = {
     product: { name: 'Luxe Frost matte porcelain 12×24', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/luxe-frost-matte-porcelain-tile-101486413.html' } },
   beton: { label: 'Gray concrete-look porcelain 12×24, 1/3 offset', cost: '$3.63/sq ft',
     product: { name: 'MSI Beton Gris matte porcelain 12×24', store: 'Home Depot', url: 'https://www.homedepot.com/p/311157299' } },
+  laurel: { label: 'Laurel Beige wood-look porcelain 6×24', cost: 'price not checked',
+    product: { name: 'Mill Pointe Laurel Beige wood-look porcelain 6×24, SKU 100907385 (11 pcs, 10.76 sq ft per carton)', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/search?q=100907385' } },
   ash: { label: 'Gray wood-look porcelain plank 6×36', cost: '$2.39/sq ft',
     product: { name: 'Mill Pointe Carolina Ash wood plank matte porcelain 6×36', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/carolina-ash-wood-plank-matte-porcelain-tile-100434455.html' } },
 };
@@ -250,7 +253,7 @@ const WALL_OPTS = {
 };
 // material prices per sq ft for the cost estimate (null = no current price). Walden Stone White is sample-only;
 // estimated at the Walden Grey price. 3×12 pieces are 0.25 sq ft; the 4×12 picket is 0.33 sq ft.
-const PSF_FLOOR = { walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
+const PSF_FLOOR = { laurel: null, walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
 const PSF_WALL = { cobalt: 11.96, thyme: 11.96, marine: null, white: 2.97, white4: 3.28, sterling: 8.89, sage: 5.56 };
 const BASE_PIECE = 2.19; // cove base, 6" piece
 const VANITY_PRICE = { 25: 489, 31: 479 }; // IKEA ÄNGSJÖN / ORRSJÖN with sink
@@ -584,7 +587,7 @@ function Scene({ view, nonce, opt, capRef }) {
 const DEFAULTS = { bath: 'owner', floor: 'sacra', wall: 'thyme', orient: 'horizontal', bond: 'third', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
 // unit 1 and basement start from plainer, not-all-white finishes
 const TENANT_DEFAULTS = { floor: 'beton', wall: 'sterling', orient: 'horizontal', bond: 'running', bs: 'set', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
-const defaultsFor = (bath) => ({ ...(bath === 'owner' ? DEFAULTS : TENANT_DEFAULTS), vanW: BATHS[bath].vanW, bath });
+const defaultsFor = (bath) => ({ ...(bath === 'owner' ? DEFAULTS : TENANT_DEFAULTS), vanW: BATHS[bath].vanW, ...(bath === 'bsmt' ? { floor: 'laurel' } : {}), bath });
 // owner links have no prefix; unit 1 and basement links start with u1- or bsmt-
 function encodeCombo(c) {
   return (c.bath !== 'owner' ? c.bath + '-' : '') + encodeFinishes(c);
@@ -778,6 +781,7 @@ function App() {
                 <option value="ceramic">White ceramic 4×12 · $$</option>
                 <option value="ceramic12">White matte 12×24 · $</option>
                 <option value="beton">Gray concrete-look 12×24 · $</option>
+                <option value="laurel">Laurel Beige wood-look 6×24 · ?</option>
                 <option value="ash">Gray wood-look plank 6×36 · $</option>
               </select>
             </label>
