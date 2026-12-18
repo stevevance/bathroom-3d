@@ -595,7 +595,7 @@ function Scene({ view, nonce, opt, capRef }) {
 // ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
 const DEFAULTS = { bath: 'owner', floor: 'grafito', wall: 'sterling', orient: 'horizontal', bond: 'third', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
 // unit 1 and basement start from plainer, not-all-white finishes
-const TENANT_DEFAULTS = { floor: 'beton', wall: 'sterling', orient: 'horizontal', bond: 'running', bs: 'set', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
+const TENANT_DEFAULTS = { floor: 'beton', wall: 'sterling', orient: 'horizontal', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
 const defaultsFor = (bath) => ({ ...(bath === 'owner' ? DEFAULTS : TENANT_DEFAULTS), vanW: BATHS[bath].vanW, bath });
 // owner links have no prefix; unit 1 and basement links start with u1- or bsmt-
 function encodeCombo(c) {
