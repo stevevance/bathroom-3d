@@ -330,7 +330,7 @@ function Room({ tex, opt }) {
       <Panel key={'r' + wallKey} w={TUBD} h={tileH} pos={[W - e, TUBH + tileH / 2, L - TUBD / 2]} rot={ROT.right} map={endMap} rough={wallRough} />
       {/* chrome edge trim on the open ends */}
       {[0.6, W - 0.6].map((x) => (
-        <mesh key={x} position={[x, TUBH + tileH / 2, L - TUBD]} castShadow>
+        <mesh key={x} position={[x, TUBH + tileH / 2, L - TUBD]}>
           <boxGeometry args={[0.7, tileH, 0.5]} /><meshStandardMaterial color="#d9dde1" metalness={0.9} roughness={0.2} />
         </mesh>
       ))}
@@ -503,9 +503,9 @@ function ShowerTrim() {
   const AX = [0, 0, Math.PI / 2]; // cylinder axis along x (out of the end wall)
   return (
     <group>
-      <mesh position={[W / 2, 76, L - TUBD + 1]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.5, 0.5, W, 16]} />{chrome}</mesh>
-      <mesh position={[W - 3.5, 78, zc]} rotation={AX} castShadow><cylinderGeometry args={[0.4, 0.4, 7, 12]} />{chrome}</mesh>
-      <mesh position={[W - 7.2, 77, zc]} rotation={[0, 0, -(Math.PI / 2 + 0.6)]} castShadow><cylinderGeometry args={[2.2, 1.6, 1, 24]} />{chrome}</mesh>
+      <mesh position={[W / 2, 76, L - TUBD + 1]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.5, 0.5, W, 16]} />{chrome}</mesh>
+      <mesh position={[W - 3.5, 78, zc]} rotation={AX}><cylinderGeometry args={[0.4, 0.4, 7, 12]} />{chrome}</mesh>
+      <mesh position={[W - 7.2, 77, zc]} rotation={[0, 0, -(Math.PI / 2 + 0.6)]}><cylinderGeometry args={[2.2, 1.6, 1, 24]} />{chrome}</mesh>
       <mesh position={[W - 0.6, 46, zc]} rotation={AX}><cylinderGeometry args={[3, 3, 0.6, 32]} />{chrome}</mesh>
       <mesh position={[W - 2, 46, zc]}><boxGeometry args={[0.8, 0.8, 4]} />{chrome}</mesh>
       <mesh position={[W - 3, 26, zc]} rotation={AX}><cylinderGeometry args={[0.6, 0.6, 6, 12]} />{chrome}</mesh>
