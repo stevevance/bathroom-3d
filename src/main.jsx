@@ -500,7 +500,7 @@ function Scene({ view, nonce, opt, capRef }) {
 }
 
 // ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
-const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
+const DEFAULTS = { floor: 'sacra', wall: 'thyme', orient: 'horizontal', bond: 'third', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
 function encodeCombo(c) {
   const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : c.bond === 'third' ? 'third' : 'run');
   const bsCode = c.bs === 'set' ? 'tub' + c.rows : c.bs === 'subway' ? 'subway' + c.rows : c.bs === 'ceramic' ? 'ceramic' + c.ceramicH : 'floor';
