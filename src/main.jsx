@@ -226,6 +226,15 @@ function roundRectGeo(w, d, rad) {
 }
 // ---------- scene pieces
 const PAINT = '#f3f2ee';
+// wall paint (hex values from the makers' own color pages)
+const PAINT_OPTS = {
+  whitedove: { label: 'Benjamin Moore White Dove OC-17', short: 'White Dove', color: '#efeee5',
+    product: { name: 'White Dove OC-17', store: 'Benjamin Moore', url: 'https://www.benjaminmoore.com/en-us/paint-colors/color/oc-17/white-dove' } },
+  alabaster: { label: 'Sherwin-Williams Alabaster SW 7008', short: 'Alabaster', color: '#edeae0',
+    product: { name: 'Alabaster SW 7008', store: 'Sherwin-Williams', url: 'https://www.sherwin-williams.com/en-us/color/color-family/white-paint-colors/sw7008-alabaster' } },
+  plaster: { label: 'Farrow & Ball Setting Plaster No. 231', short: 'Setting Plaster', color: '#d9c0ae',
+    product: { name: 'Setting Plaster No. 231', store: 'Farrow & Ball', url: 'https://www.farrow-ball.com/us/paint/setting-plaster' } },
+};
 // a plane facing +normal; dollhouse effect comes from FrontSide culling.
 function Panel({ w, h, pos, rot, color = PAINT, map, rough = 0.85, metal = 0, receive = true }) {
   return (
@@ -251,6 +260,7 @@ function Room({ tex, opt }) {
   const bsKey = bsFloor ? 'floor-' + s.floor : bsFam + opt.bond;
   const bsH = bsCeramic ? opt.ceramicH : bsFloor ? 12 : opt.rows * FAM[bsFam].th;
   const wallRough = FAM[s.wall].rough;
+  const paint = PAINT_OPTS[opt.paint].color;
   const e = 0.25; // tile proud of the wall
   const tileH = H - TUBH;
   const floorMap = useMemo(() => sized(tex[s.floor], W, L), [s.floor]);
@@ -264,12 +274,12 @@ function Room({ tex, opt }) {
       <Panel w={W} h={L} pos={[W / 2, 0, L / 2]} rot={ROT.floor} map={floorMap} rough={0.85} />
       <Panel w={W} h={L} pos={[W / 2, H, L / 2]} rot={ROT.ceil} color="#fafaf8" receive={false} />
       {/* painted walls (normals point into the room) */}
-      <Panel w={L} h={H} pos={[0, H / 2, L / 2]} rot={ROT.left} />
-      <Panel w={L} h={H} pos={[W, H / 2, L / 2]} rot={ROT.right} />
-      <Panel w={W} h={H} pos={[W / 2, H / 2, L]} rot={ROT.back} />
+      <Panel w={L} h={H} pos={[0, H / 2, L / 2]} rot={ROT.left} color={paint} />
+      <Panel w={L} h={H} pos={[W, H / 2, L / 2]} rot={ROT.right} color={paint} />
+      <Panel w={W} h={H} pos={[W / 2, H / 2, L]} rot={ROT.back} color={paint} />
       {/* door wall z=0 with a 30x80 opening at x 0..30 */}
-      <Panel w={W - 30} h={H} pos={[30 + (W - 30) / 2, H / 2, 0]} rot={ROT.front} />
-      <Panel w={30} h={H - 80} pos={[15, 80 + (H - 80) / 2, 0]} rot={ROT.front} />
+      <Panel w={W - 30} h={H} pos={[30 + (W - 30) / 2, H / 2, 0]} rot={ROT.front} color={paint} />
+      <Panel w={30} h={H - 80} pos={[15, 80 + (H - 80) / 2, 0]} rot={ROT.front} color={paint} />
       {/* tile: tub back wall + both ends */}
       <Panel key={'b' + wallKey} w={W} h={tileH} pos={[W / 2, TUBH + tileH / 2, L - e]} rot={ROT.back} map={backMap} rough={wallRough} />
       <Panel key={'l' + wallKey} w={TUBD} h={tileH} pos={[e, TUBH + tileH / 2, L - TUBD / 2]} rot={ROT.left} map={endMap} rough={wallRough} />
@@ -490,18 +500,18 @@ function Scene({ view, nonce, opt, capRef }) {
 }
 
 // ---------- permalinks: #floor-wall-layout-backsplash-vanity, e.g. #walden-cobalt-vrun-ceramic4-v31
-const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove' };
+const DEFAULTS = { floor: 'walden', wall: 'cobalt', orient: 'vertical', bond: 'running', bs: 'ceramic', rows: 2, ceramicH: 4, vanW: 31, vanFinish: 'brown', base: 'cove', paint: 'whitedove' };
 function encodeCombo(c) {
   const layout = (c.orient === 'vertical' ? 'v' : 'h') + (c.bond === 'stack' ? 'stack' : c.bond === 'third' ? 'third' : 'run');
   const bsCode = c.bs === 'set' ? 'tub' + c.rows : c.bs === 'subway' ? 'subway' + c.rows : c.bs === 'ceramic' ? 'ceramic' + c.ceramicH : 'floor';
-  return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW + (c.vanFinish === 'oak' ? 'oak' : '')].concat(c.base === 'none' ? ['nobase'] : []).join('-');
+  return [c.floor, c.wall, layout, bsCode, 'v' + c.vanW + (c.vanFinish === 'oak' ? 'oak' : '')].concat(c.base === 'none' ? ['nobase'] : [], c.paint !== 'whitedove' ? [c.paint] : []).join('-');
 }
 function decodeCombo(hash) {
   const c = { ...DEFAULTS };
   const parts = String(hash || '').replace(/^#/, '').toLowerCase().split('-');
-  if (parts.length !== 5 && parts.length !== 6) return c;
-  const [f, w, lay, b, v, extra] = parts;
-  if (extra === 'nobase') c.base = 'none';
+  if (parts.length < 5 || parts.length > 7) return c;
+  const [f, w, lay, b, v, ...extras] = parts;
+  for (const x of extras) { if (x === 'nobase') c.base = 'none'; else if (PAINT_OPTS[x]) c.paint = x; }
   if (FLOOR_OPTS[f]) c.floor = f;
   if (WALL_OPTS[w]) c.wall = w;
   const lm = /^([vh])(run|third|stack)$/.exec(lay);
@@ -525,10 +535,11 @@ function App() {
   const [vanW, setVanW] = useState(init.vanW);
   const [vanFinish, setVanFinish] = useState(init.vanFinish);
   const [base, setBase] = useState(init.base);
+  const [paint, setPaint] = useState(init.paint);
   const [bond, setBond] = useState(init.bond);
   const [orient, setOrient] = useState(init.orient);
   const [ceramicH, setCeramicH] = useState(init.ceramicH);
-  const combo = encodeCombo({ floor, wall, orient, bond, bs, rows, ceramicH, vanW, vanFinish, base });
+  const combo = encodeCombo({ floor, wall, orient, bond, bs, rows, ceramicH, vanW, vanFinish, base, paint });
   // keep the address in step with the choices, and follow links / back-forward
   useEffect(() => {
     try { if (location.hash.replace(/^#/, '') !== combo) history.replaceState(null, '', '#' + combo); } catch (e) {}
@@ -536,7 +547,7 @@ function App() {
   useEffect(() => {
     const onHash = () => {
       const c = decodeCombo(location.hash);
-      setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW); setVanFinish(c.vanFinish); setBase(c.base);
+      setFloor(c.floor); setWall(c.wall); setOrient(c.orient); setBond(c.bond); setBs(c.bs); setRows(c.rows); setCeramicH(c.ceramicH); setVanW(c.vanW); setVanFinish(c.vanFinish); setBase(c.base); setPaint(c.paint);
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -549,7 +560,7 @@ function App() {
     catch (e) { setCopied('Copy the address bar'); }
     setTimeout(() => setCopied(''), 3000);
   };
-  const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall, vanFinish, base };
+  const opt = { bs, rows, vanW, bond, orient, ceramicH, floor, wall, vanFinish, base, paint };
   const bondTxt = bond === 'stack' ? 'stacked' : bond === 'third' ? 'running bond, 1/3 offset' : 'running bond, 1/2 offset';
   const bsTxt = bs === 'ceramic' ? `solid white ceramic, ${ceramicH}"`
     : bs === 'floor' ? `floor tile, one 12" course`
@@ -585,7 +596,7 @@ function App() {
     g.fillStyle = '#1d1d1b'; g.font = `600 ${Math.round(capH * 0.38)}px Inter, system-ui, sans-serif`; g.textBaseline = 'middle';
     g.fillText(`Floor 2 bath · ${WALL_OPTS[wall].label} tub walls, ${orient} ${bondTxt}`, capH * 0.4, src.height + capH * 0.36);
     g.fillStyle = '#5f5d58'; g.font = `400 ${Math.round(capH * 0.3)}px Inter, system-ui, sans-serif`;
-    g.fillText(`Floor: ${FLOOR_OPTS[floor].label} · backsplash: ${bsTxt} · ${vanW}" vanity`, capH * 0.4, src.height + capH * 0.72);
+    g.fillText(`Floor: ${FLOOR_OPTS[floor].label} · backsplash: ${bsTxt} · ${vanW}" vanity · ${PAINT_OPTS[paint].short} walls`, capH * 0.4, src.height + capH * 0.72);
     const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
     try {
       await dl.save({ filename: `bath-${combo}-${view}.png`, data: blob });
@@ -623,6 +634,7 @@ function App() {
             <li>Floor: {FLOOR_OPTS[floor].label}</li>
             <li>Tub walls: {WALL_OPTS[wall].label}, {orient} {bondTxt}</li>
             <li>Backsplash: {bsTxt}</li>
+            <li>Wall paint: {PAINT_OPTS[paint].label}</li>
             {base === 'cove' && <li>Wall base: white glossy ceramic cove base, 4×6</li>}
             <li>Tile cost: tub walls {WALL_OPTS[wall].cost}; floor {FLOOR_OPTS[floor].cost}{base === 'cove' ? '; base ≈ $72 (33 pieces)' : ''}</li>
           </ul>
@@ -675,6 +687,12 @@ function App() {
               <div className="opt sub"><span>Height</span><div className="mini" role="group" aria-label="Ceramic backsplash height">
                 {[4, 6].map((n) => <button key={n} className={ceramicH === n ? 'on' : ''} aria-pressed={ceramicH === n} onClick={() => setCeramicH(n)}>{n}"</button>)}</div></div>
             )}
+            <label className="opt">
+              <span>Wall paint</span>
+              <select value={paint} onChange={(ev) => setPaint(ev.target.value)}>
+                {Object.entries(PAINT_OPTS).map(([k, o]) => <option key={k} value={k}>{o.short}</option>)}
+              </select>
+            </label>
             <div className="opt"><span>Vanity</span><div className="mini" role="group" aria-label="Vanity width">
               {[25, 31].map((n) => <button key={n} className={vanW === n ? 'on' : ''} aria-pressed={vanW === n} onClick={() => setVanW(n)}>{n}"</button>)}</div></div>
             <div className="opt sub"><span>Finish</span><div className="mini" role="group" aria-label="Vanity finish">
@@ -697,6 +715,7 @@ function App() {
                   : bs === 'floor' ? FLOOR_OPTS[floor].product
                   : bs === 'subway' ? WALL_OPTS.white.product : WALL_OPTS[wall].product],
                 ...(base === 'cove' ? [['Wall base', BASE_PRODUCT]] : []),
+                ['Wall paint', PAINT_OPTS[paint].product],
                 ['Vanity', { ...VANITY_PRODUCT, name: `${VANITY_PRODUCT.name}, ${VANITY_FINISHES[vanFinish]}, ${vanW}"` }],
               ].map(([k, p]) => (
                 <li key={k}><b>{k}:</b> {p.url ? <a href={p.url} target="_blank" rel="noopener noreferrer">{p.name}</a> : p.name}{p.store ? ` (${p.store})` : ''}</li>
