@@ -374,9 +374,8 @@ function Room({ tex, opt }) {
 const white = <meshStandardMaterial color="#fbfbfa" roughness={0.18} />;
 const chrome = <meshStandardMaterial color="#dfe3e6" metalness={0.95} roughness={0.15} />;
 
-// basement: see-through door wall + open door, to show where the bath ends and the apartment floor begins
+// basement: see-through door wall with an open doorway, to show where the bath ends and the apartment floor begins
 const ghost = <meshStandardMaterial color="#8f9aa3" transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} roughness={0.6} />;
-const ghostDoor = <meshStandardMaterial color="#6f6458" transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} roughness={0.6} />;
 const casing = <meshStandardMaterial color="#f4f2ee" roughness={0.5} />;
 function DoorWallGhost() {
   const T = 4.5, z = -T / 2, [d0, d1] = DOOR, DH = 80;
@@ -389,8 +388,6 @@ function DoorWallGhost() {
       {/* casing around the opening */}
       {[d0 - 1, d1 + 1].map((x) => <mesh key={x} position={[x, DH / 2, z]}><boxGeometry args={[2, DH, T + 1]} />{casing}</mesh>)}
       <mesh position={[(d0 + d1) / 2, DH + 1, z]}><boxGeometry args={[d1 - d0 + 4, 2, T + 1]} />{casing}</mesh>
-      {/* door leaf, open into the bath against the hinge side */}
-      <mesh position={[d0 + 0.9, DH / 2, 0.5 + (d1 - d0) / 2]}><boxGeometry args={[1.4, DH, d1 - d0 - 1]} />{ghostDoor}</mesh>
     </group>
   );
 }
