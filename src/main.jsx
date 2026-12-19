@@ -673,6 +673,8 @@ function App() {
   };
   // each bath remembers its own choices while you switch between them
   const saved = useRef({});
+  const isDefault = combo === encodeCombo(defaultsFor(bath));
+  const resetBath = () => { delete saved.current[bath]; loadCombo(defaultsFor(bath)); };
   const switchBath = (nb) => {
     if (nb === bath) return;
     saved.current[bath] = cur;
@@ -878,6 +880,7 @@ function App() {
             <code>#{combo}</code>
             {inClaude ? <span>This combination's link is in the address bar and Share.</span>
               : <button onClick={copyLink} aria-label="Copy a link to this combination">{copied || 'Copy link'}</button>}
+            <button onClick={resetBath} disabled={isDefault} aria-label={`Reset ${B.label} to its default finishes`}>{isDefault ? 'Default finishes' : 'Reset to default'}</button>
           </div>
           <details className="fine"><summary>Notes and products</summary>
             <ul className="products">
