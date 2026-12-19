@@ -338,6 +338,7 @@ function Room({ tex, opt }) {
       <Panel w={W} h={L} pos={[W / 2, 0, L / 2]} rot={ROT.floor} map={floorMap} rough={0.85} />
       <Panel w={W} h={L} pos={[W / 2, H, L / 2]} rot={ROT.ceil} color="#fafaf8" receive={false} />
       {OUTSIDE && <Panel w={W + 2 * OUT_X} h={OUT_D} pos={[W / 2, -0.05, -OUT_D / 2]} rot={ROT.floor} map={outMap} rough={0.8} />}
+      {OUTSIDE && <DoorWallGhost />}
       {/* painted walls (normals point into the room) */}
       <Panel w={L} h={H} pos={[0, H / 2, L / 2]} rot={ROT.left} color={paint} />
       <Panel w={L} h={H} pos={[W, H / 2, L / 2]} rot={ROT.right} color={paint} />
@@ -373,6 +374,26 @@ function Room({ tex, opt }) {
 const white = <meshStandardMaterial color="#fbfbfa" roughness={0.18} />;
 const chrome = <meshStandardMaterial color="#dfe3e6" metalness={0.95} roughness={0.15} />;
 
+// basement: see-through door wall + open door, to show where the bath ends and the apartment floor begins
+const ghost = <meshStandardMaterial color="#8f9aa3" transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} roughness={0.6} />;
+const ghostDoor = <meshStandardMaterial color="#6f6458" transparent opacity={0.22} depthWrite={false} side={THREE.DoubleSide} roughness={0.6} />;
+const casing = <meshStandardMaterial color="#f4f2ee" roughness={0.5} />;
+function DoorWallGhost() {
+  const T = 4.5, z = -T / 2, [d0, d1] = DOOR, DH = 80;
+  const segs = [[0, d0, 0, H], [d1, W, 0, H], [d0, d1, DH, H]].filter(([a, b]) => b - a > 0.5);
+  return (
+    <group>
+      {segs.map(([a, b, y0, y1], i) => (
+        <mesh key={i} position={[(a + b) / 2, (y0 + y1) / 2, z]}><boxGeometry args={[b - a, y1 - y0, T]} />{ghost}</mesh>
+      ))}
+      {/* casing around the opening */}
+      {[d0 - 1, d1 + 1].map((x) => <mesh key={x} position={[x, DH / 2, z]}><boxGeometry args={[2, DH, T + 1]} />{casing}</mesh>)}
+      <mesh position={[(d0 + d1) / 2, DH + 1, z]}><boxGeometry args={[d1 - d0 + 4, 2, T + 1]} />{casing}</mesh>
+      {/* door leaf, open into the bath against the hinge side */}
+      <mesh position={[d0 + 0.9, DH / 2, 0.5 + (d1 - d0) / 2]}><boxGeometry args={[1.4, DH, d1 - d0 - 1]} />{ghostDoor}</mesh>
+    </group>
+  );
+}
 function Door() {
   return (
     <group>
