@@ -25,7 +25,7 @@ const BATHS = {
 // so unit 1 takes the 25" vanity (agreed with Pete 10/6).
   owner: { label: 'Unit 2 (owner)', short: 'Unit 2 owner bath', dims: `5'-6" × 8'-6"`, W: 66, L: 102, door: [0, 30], toilet: 53, mirror: false, sink: null, vanZ0: 5, vanW: 31, mir: [30, 36] },
   u1: { label: 'Unit 1', short: 'Unit 1 bath', dims: `about 5'-6" × 7'-9"`, W: 66, L: 93, door: [0, 30], toilet: 49, mirror: false, sink: null, vanZ0: 6, vanW: 25, mir: [30, 36] },
-  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: null, vanZ0: 6, vanW: 31, outside: 'laurel', mir: [30, 36] },
+  bsmt: { label: 'Basement', short: 'Basement bath', dims: `about 5'-6" × 8'-6"`, W: 66, L: 102, door: [6, 36], toilet: 55, mirror: true, sink: null, vanZ0: 6, vanW: 31, outside: 'sierra', mir: [30, 36] },
 };
 let W = 66, L = 102, TOILET_Z = 53, DOOR = [0, 30], MIRROR = false, SINK = null, OUTSIDE = null;
 let MIR_W = 30, MIR_H = 36; // mirror, inches
@@ -204,7 +204,7 @@ const FLOORS = {
   ceramic12: () => rowTiles({ color: '#efeee9', grout: '#cdc9c0', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.02, mottle: true, seed: 61 }),
   beton: () => rowTiles({ color: '#a9a7a2', grout: '#8f8c86', tw: 24, th: 12, rows: 6, reps: 3, shift: 8, vary: 0.05, mottle: true, seed: 67 }),
   // planks run the length of the room
-  laurel: () => rowTiles({ color: '#c3a888', grout: '#a8957e', tw: 24, th: 6, rows: 6, reps: 3, shift: 8, vary: 0.035, grain: true, vertical: true, seed: 79 }),
+  sierra: () => rowTiles({ color: '#c6aa8c', grout: '#a8957e', tw: 24, th: 6, rows: 6, reps: 3, shift: 8, vary: 0.035, grain: true, vertical: true, seed: 79 }),
   ash: () => rowTiles({ color: '#9b8e7f', grout: '#7b7167', tw: 36, th: 6, rows: 6, reps: 2, shift: 12, vary: 0.03, grain: true, vertical: true, seed: 73 }),
 };
 const BASE_H = 4.3; // Bright White Ice cove base: 6" long x ~4.3" tall
@@ -239,8 +239,8 @@ const FLOOR_OPTS = {
     product: { name: 'MSI Beton Gris matte porcelain 12×24', store: 'Home Depot', url: 'https://www.homedepot.com/p/311157299' } },
   grafito: { label: 'Terrazzo Grafito Black 24×24, matte porcelain', cost: 'price not listed online',
     product: { name: 'The Tile Life Terrazzo Grafito Black 24×24 matte porcelain (15.5 sq ft per carton)', store: "Lowe's", url: 'https://www.lowes.com/pd/The-Tile-Life-Terrazzo-Grafito-Black-24-in-x-24-in-Matte-Porcelain-Floor-and-Wall-Tile-15-5-sq-ft-Carton/5016083143' } },
-  laurel: { label: 'Laurel Beige wood-look porcelain 6×24', cost: 'price not checked',
-    product: { name: 'Mill Pointe Laurel Beige wood-look porcelain 6×24, SKU 100907385 (11 pcs, 10.76 sq ft per carton)', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/search?q=100907385' } },
+  sierra: { label: 'Sierra Beige wood-look porcelain 6×24', cost: '$1.59/sq ft',
+    product: { name: 'Sierra Beige wood plank matte porcelain 6×24, SKU 100490168 ($27.72/box)', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/sierra-beige-wood-plank-matte-porcelain-tile-100490168.html' } },
   ash: { label: 'Gray wood-look porcelain plank 6×36', cost: '$2.39/sq ft',
     product: { name: 'Mill Pointe Carolina Ash wood plank matte porcelain 6×36', store: 'Floor & Decor', url: 'https://www.flooranddecor.com/porcelain-tile/carolina-ash-wood-plank-matte-porcelain-tile-100434455.html' } },
 };
@@ -262,7 +262,7 @@ const WALL_OPTS = {
 };
 // material prices per sq ft for the cost estimate (null = no current price). Walden Stone White is sample-only;
 // estimated at the Walden Grey price. 3×12 pieces are 0.25 sq ft; the 4×12 picket is 0.33 sq ft.
-const PSF_FLOOR = { grafito: null, laurel: null, walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
+const PSF_FLOOR = { grafito: null, sierra: 1.59, walden: 5.59, terrazzo: 6.35, sacra: 18.95, ceramic: 5.97, ceramic12: 2.99, beton: 3.63, ash: 2.39 };
 const PSF_WALL = { cobalt: 11.96, thyme: 11.96, marine: null, white: 2.97, white4: 3.28, sterling: 8.89, sage: 5.56 };
 const BASE_PIECE = 2.19; // cove base, 6" piece
 const VANITY_PRICE = { 25: 489, 31: 479 }; // IKEA ÄNGSJÖN / ORRSJÖN with sink
@@ -816,7 +816,7 @@ function App() {
                 <option value="ceramic12">White matte 12×24 · $</option>
                 <option value="beton">Gray concrete-look 12×24 · $</option>
                 <option value="grafito">Terrazzo Grafito black 24×24 · ?</option>
-                <option value="laurel">Laurel Beige wood-look 6×24 · ?</option>
+                <option value="sierra">Sierra Beige wood-look 6×24 · $</option>
                 <option value="ash">Gray wood-look plank 6×36 · $</option>
               </select>
             </label>
